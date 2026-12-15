@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#F0FDFA"/>
+  <rect x="0" y="345" width="800" height="155" fill="#CCFBF1"/>
+  <rect x="105" y="95" width="590" height="260" rx="16" fill="#FFFFFF" stroke="#99F6E4" stroke-width="3"/>
+  <rect x="145" y="135" width="90" height="180" rx="10" fill="#0F766E"/>
+  <text x="190" y="235" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="34" font-weight="700">P</text>
+  <rect x="265" y="150" width="380" height="32" rx="6" fill="#0F172A"/>
+  <text x="455" y="172" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="16" font-weight="700">J. RUIZ STATION PARK &amp; RIDE</text>
+  <rect x="265" y="205" width="380" height="22" rx="4" fill="#E2E8F0"/>
+  <rect x="265" y="240" width="290" height="22" rx="4" fill="#E2E8F0"/>
+  <rect x="265" y="280" width="180" height="34" rx="8" fill="#CCFBF1"/>
+  <text x="355" y="303" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="15" font-weight="700">2-MIN WALK TO LRT-2</text>
+</svg>

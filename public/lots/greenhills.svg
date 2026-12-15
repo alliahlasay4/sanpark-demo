@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#F1F5F9"/>
+  <rect x="0" y="340" width="800" height="160" fill="#E2E8F0"/>
+  <rect x="90" y="90" width="620" height="270" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+  <rect x="130" y="130" width="540" height="64" rx="8" fill="#0F766E" fill-opacity="0.1"/>
+  <rect x="130" y="214" width="540" height="64" rx="8" fill="#0F766E" fill-opacity="0.1"/>
+  <rect x="130" y="298" width="160" height="62" rx="6" fill="#0F172A"/>
+  <text x="210" y="337" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="24" font-weight="700">P</text>
+  <rect x="320" y="305" width="350" height="18" rx="4" fill="#94A3B8"/>
+  <rect x="320" y="333" width="220" height="12" rx="4" fill="#CBD5E1"/>
+  <circle cx="635" cy="162" r="14" fill="#0F766E"/>
+  <circle cx="590" cy="162" r="14" fill="#14B8A6"/>
+  <text x="150" y="170" fill="#0F766E" font-family="system-ui, sans-serif" font-size="22" font-weight="700">LEVEL B1 - B2 COVERED DECK</text>
+  <text x="150" y="254" fill="#0F172A" font-family="system-ui, sans-serif" font-size="18" font-weight="600">GREENHILLS PROMENADE PARTNER LOT</text>
+</svg>

@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  DRIVER
+  ADMIN
+}
+
+enum VehicleType {
+  CAR
+  MOTORCYCLE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentProvider {
+  PAYMONGO
+  TEST_SIMULATOR
+}
+
+enum PaymentMethod {
+  GCASH
+  MAYA
+  QRPH
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  phone              String?
+  passwordHash       String
+  role               Role      @default(DRIVER)
+  defaultPlateNumber String?
+  createdAt          DateTime  @default(now())
+  bookings           Booking[]
+}
+
+model Establishment {
+  id                 String    @id @default(cuid())
+  slug               String    @unique
+  name               String
+  area               String
+  address            String
+  lat                Float
+  lng                Float
+  hourlyRate         Int
+  motorcycleRate     Int
+  totalSlots         Int
+  openTime           String
+  closeTime          String
+  isCovered          Boolean   @default(true)
+  supportsMotorcycle Boolean   @default(true)
+  hasCctv            Boolean   @default(true)
+  hasPwdAccess       Boolean   @default(false)
+  isActive           Boolean   @default(true)
+  description        String
+  instructions       String
+  imageUrl           String
+  createdAt          DateTime  @default(now())
+  bookings           Booking[]
+}
+
+model Booking {
+  id                String        @id @default(cuid())
+  referenceCode     String        @unique
+  userId            String
+  establishmentId   String
+  plateNumber       String
+  vehicleType       VehicleType   @default(CAR)
+  startTime         DateTime
+  endTime           DateTime
+  hours             Int
+  hourlyRateApplied Int
+  totalAmount       Int
+  status            BookingStatus @default(PENDING)
+  holdExpiresAt     DateTime?
+  checkedInAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  payment       Payment?
+
+  @@index([establishmentId, startTime, endTime])
+  @@index([userId, createdAt])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  bookingId         String          @unique
+  provider          PaymentProvider @default(TEST_SIMULATOR)
+  providerSessionId String?
+  checkoutUrl       String?
+  method            PaymentMethod?
+  amount            Int
+  status            PaymentStatus   @default(PENDING)
+  paidAt            DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}

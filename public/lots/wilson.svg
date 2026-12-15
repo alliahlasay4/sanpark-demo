@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#F8FAFC"/>
+  <rect x="0" y="345" width="800" height="155" fill="#E2E8F0"/>
+  <rect x="120" y="85" width="560" height="275" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+  <path d="M120 155 L400 85 L680 155" stroke="#0F766E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="175" y="185" width="130" height="135" rx="10" fill="#0F766E" fill-opacity="0.12"/>
+  <rect x="335" y="185" width="130" height="135" rx="10" fill="#0F766E" fill-opacity="0.12"/>
+  <rect x="495" y="185" width="130" height="135" rx="10" fill="#0F766E"/>
+  <text x="560" y="262" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="30" font-weight="700">P</text>
+  <text x="400" y="420" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="20" font-weight="700">WILSON STREET COVERED PARKING</text>
+</svg>

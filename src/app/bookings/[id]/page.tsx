@@ -1,0 +1,93 @@
+import { notFound, redirect } from "next/navigation";
+import QRCode from "qrcode";
+import { Role } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { BookingPassClient } from "@/components/BookingPassClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function BookingPassPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const user = await getSessionUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { id } = await params;
+  const sp = await searchParams;
+  const justPaid = sp.paid === "1";
+
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    include: {
+      establishment: true,
+      payment: true,
+    },
+  });
+
+  if (!booking) {
+    notFound();
+  }
+
+  if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+    redirect("/bookings");
+  }
+
+  const qrDataUrl = await QRCode.toDataURL(
+    JSON.stringify({
+      ref: booking.referenceCode,
+      plate: booking.plateNumber,
+      lot: booking.establishment.name,
+    }),
+    { width: 260, margin: 1 },
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <Navbar />
+      <main className="flex-1">
+        <BookingPassClient
+          justPaid={justPaid}
+          qrDataUrl={qrDataUrl}
+          booking={{
+            id: booking.id,
+            referenceCode: booking.referenceCode,
+            plateNumber: booking.plateNumber,
+            vehicleType: booking.vehicleType,
+            startTime: booking.startTime.toISOString(),
+            endTime: booking.endTime.toISOString(),
+            hours: booking.hours,
+            hourlyRateApplied: booking.hourlyRateApplied,
+            totalAmount: booking.totalAmount,
+            status: booking.status,
+            establishment: {
+              name: booking.establishment.name,
+              address: booking.establishment.address,
+              area: booking.establishment.area,
+              instructions: booking.establishment.instructions,
+              openTime: booking.establishment.openTime,
+              closeTime: booking.establishment.closeTime,
+            },
+            payment: booking.payment
+              ? {
+                  provider: booking.payment.provider,
+                  method: booking.payment.method,
+                  status: booking.payment.status,
+                  paidAt: booking.payment.paidAt?.toISOString() ?? null,
+                }
+              : null,
+          }}
+        />
+      </main>
+      <Footer />
+    </div>
+  );
+}

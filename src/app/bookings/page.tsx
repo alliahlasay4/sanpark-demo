@@ -1,0 +1,64 @@
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { expireStaleHolds } from "@/lib/availability";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { BookingsListClient } from "@/components/BookingsListClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function BookingsPage() {
+  const user = await getSessionUser();
+  if (!user) {
+    redirect("/login?next=/bookings");
+  }
+
+  await expireStaleHolds();
+
+  const bookings = await prisma.booking.findMany({
+    where: { userId: user.id },
+    include: {
+      establishment: {
+        select: { id: true, slug: true, name: true, area: true, address: true },
+      },
+      payment: {
+        select: { status: true, method: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const serialized = bookings.map((b) => ({
+    id: b.id,
+    referenceCode: b.referenceCode,
+    plateNumber: b.plateNumber,
+    vehicleType: b.vehicleType,
+    startTime: b.startTime.toISOString(),
+    endTime: b.endTime.toISOString(),
+    hours: b.hours,
+    totalAmount: b.totalAmount,
+    status: b.status,
+    establishment: b.establishment,
+    payment: b.payment,
+  }));
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <Navbar />
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+          My Bookings
+        </h1>
+        <p className="mt-1 text-base text-slate-600">
+          View your digital parking passes, receipts, and upcoming reservations.
+        </p>
+
+        <div className="mt-6">
+          <BookingsListClient bookings={serialized} />
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}

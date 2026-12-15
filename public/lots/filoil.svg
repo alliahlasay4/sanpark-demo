@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#EFF6FF"/>
+  <rect x="0" y="340" width="800" height="160" fill="#DBEAFE"/>
+  <rect x="95" y="120" width="610" height="230" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="3"/>
+  <line x1="170" y1="160" x2="170" y2="310" stroke="#94A3B8" stroke-width="4" stroke-dasharray="10 8"/>
+  <line x1="300" y1="160" x2="300" y2="310" stroke="#94A3B8" stroke-width="4" stroke-dasharray="10 8"/>
+  <line x1="430" y1="160" x2="430" y2="310" stroke="#94A3B8" stroke-width="4" stroke-dasharray="10 8"/>
+  <line x1="560" y1="160" x2="560" y2="310" stroke="#94A3B8" stroke-width="4" stroke-dasharray="10 8"/>
+  <rect x="195" y="185" width="80" height="105" rx="10" fill="#0F766E"/>
+  <text x="235" y="246" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="26" font-weight="700">P1</text>
+  <rect x="325" y="185" width="80" height="105" rx="10" fill="#0F766E" fill-opacity="0.18"/>
+  <text x="365" y="246" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="26" font-weight="700">P2</text>
+  <rect x="455" y="185" width="80" height="105" rx="10" fill="#0F766E" fill-opacity="0.18"/>
+  <text x="495" y="246" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="26" font-weight="700">P3</text>
+  <text x="400" y="92" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="20" font-weight="700">FILOIL ARENA GROUNDS — OPEN PARKING</text>
+</svg>

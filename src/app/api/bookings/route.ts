@@ -1,0 +1,183 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { BookingStatus, VehicleType } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
+import {
+  expireStaleHolds,
+  generateReferenceCode,
+  getAvailableSlots,
+} from "@/lib/availability";
+
+const createBookingSchema = z.object({
+  establishmentId: z.string().min(1),
+  plateNumber: z
+    .string()
+    .trim()
+    .min(3, "Please enter a valid plate number.")
+    .max(16, "Plate number is too long."),
+  vehicleType: z.nativeEnum(VehicleType).default(VehicleType.CAR),
+  startTime: z.string().min(1),
+  hours: z.coerce.number().int().min(1).max(12),
+});
+
+export async function GET() {
+  try {
+    const user = await requireUser();
+    await expireStaleHolds();
+
+    const bookings = await prisma.booking.findMany({
+      where: { userId: user.id },
+      include: {
+        establishment: true,
+        payment: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ bookings });
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+    }
+    console.error("GET /api/bookings error:", err);
+    return NextResponse.json(
+      { error: "Failed to load bookings." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireUser();
+    const body = await request.json();
+    const parsed = createBookingSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid booking details." },
+        { status: 400 },
+      );
+    }
+
+    const startTime = new Date(parsed.data.startTime);
+    if (Number.isNaN(startTime.getTime())) {
+      return NextResponse.json(
+        { error: "Invalid start time." },
+        { status: 400 },
+      );
+    }
+
+    // Allow slight clock tolerance of 15 mins in the past
+    if (startTime.getTime() < Date.now() - 15 * 60 * 1000) {
+      return NextResponse.json(
+        { error: "Please choose an upcoming arrival time." },
+        { status: 400 },
+      );
+    }
+
+    const endTime = new Date(
+      startTime.getTime() + parsed.data.hours * 60 * 60 * 1000,
+    );
+    const normalizedPlate = parsed.data.plateNumber.toUpperCase();
+
+    const booking = await prisma.$transaction(async (tx) => {
+      await expireStaleHolds(tx);
+
+      const establishment = await tx.establishment.findUnique({
+        where: { id: parsed.data.establishmentId },
+      });
+
+      if (!establishment || !establishment.isActive) {
+        throw new Error("ESTABLISHMENT_UNAVAILABLE");
+      }
+
+      if (
+        parsed.data.vehicleType === VehicleType.MOTORCYCLE &&
+        !establishment.supportsMotorcycle
+      ) {
+        throw new Error("MOTORCYCLE_NOT_SUPPORTED");
+      }
+
+      const available = await getAvailableSlots(
+        establishment,
+        startTime,
+        endTime,
+        tx,
+      );
+
+      if (available <= 0) {
+        throw new Error("NO_SLOTS_AVAILABLE");
+      }
+
+      const hourlyRateApplied =
+        parsed.data.vehicleType === VehicleType.MOTORCYCLE
+          ? establishment.motorcycleRate
+          : establishment.hourlyRate;
+      const totalAmount = hourlyRateApplied * parsed.data.hours;
+      const referenceCode = await generateReferenceCode(tx);
+      const holdExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      // Save user's latest plate as default convenience
+      await tx.user.update({
+        where: { id: user.id },
+        data: { defaultPlateNumber: normalizedPlate },
+      });
+
+      return tx.booking.create({
+        data: {
+          referenceCode,
+          userId: user.id,
+          establishmentId: establishment.id,
+          plateNumber: normalizedPlate,
+          vehicleType: parsed.data.vehicleType,
+          startTime,
+          endTime,
+          hours: parsed.data.hours,
+          hourlyRateApplied,
+          totalAmount,
+          status: BookingStatus.PENDING,
+          holdExpiresAt,
+        },
+        include: {
+          establishment: true,
+        },
+      });
+    });
+
+    return NextResponse.json({ booking }, { status: 201 });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json(
+          { error: "Please log in to reserve a parking space." },
+          { status: 401 },
+        );
+      }
+      if (err.message === "ESTABLISHMENT_UNAVAILABLE") {
+        return NextResponse.json(
+          { error: "This parking establishment is currently unavailable." },
+          { status: 404 },
+        );
+      }
+      if (err.message === "MOTORCYCLE_NOT_SUPPORTED") {
+        return NextResponse.json(
+          { error: "This parking lot does not support motorcycles." },
+          { status: 400 },
+        );
+      }
+      if (err.message === "NO_SLOTS_AVAILABLE") {
+        return NextResponse.json(
+          { error: "No slots are available for the selected time window." },
+          { status: 409 },
+        );
+      }
+    }
+    console.error("POST /api/bookings error:", err);
+    return NextResponse.json(
+      { error: "Could not create reservation. Please try again." },
+      { status: 500 },
+    );
+  }
+}

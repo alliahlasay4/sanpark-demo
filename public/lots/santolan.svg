@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#ECFDF5"/>
+  <rect x="0" y="350" width="800" height="150" fill="#D1FAE5"/>
+  <rect x="110" y="100" width="580" height="265" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="3"/>
+  <rect x="150" y="140" width="240" height="180" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="415" y="140" width="235" height="82" rx="10" fill="#0F766E"/>
+  <text x="532" y="190" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="24" font-weight="700">COVERED GARAGE</text>
+  <rect x="415" y="238" width="235" height="82" rx="10" fill="#F1F5F9"/>
+  <text x="532" y="286" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="18" font-weight="600">SANTOLAN TOWN PLAZA</text>
+  <path d="M190 270 L240 270 L255 230 L315 230 L335 270 L350 270" stroke="#0F766E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="220" cy="275" r="14" fill="#0F172A"/>
+  <circle cx="320" cy="275" r="14" fill="#0F172A"/>
+</svg>

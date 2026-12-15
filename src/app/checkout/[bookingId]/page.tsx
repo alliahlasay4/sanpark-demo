@@ -1,0 +1,81 @@
+import { notFound, redirect } from "next/navigation";
+import { BookingStatus, Role } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { expireStaleHolds } from "@/lib/availability";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { CheckoutClient } from "@/components/CheckoutClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function CheckoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ bookingId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const user = await getSessionUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  await expireStaleHolds();
+  const { bookingId } = await params;
+  const sp = await searchParams;
+  const cancelledFlag = sp.cancelled === "1";
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: {
+      establishment: {
+        select: { name: true, address: true, slug: true },
+      },
+      payment: {
+        select: { provider: true, checkoutUrl: true, status: true },
+      },
+    },
+  });
+
+  if (!booking) {
+    notFound();
+  }
+
+  if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+    redirect("/bookings");
+  }
+
+  if (
+    booking.status === BookingStatus.CONFIRMED ||
+    booking.status === BookingStatus.CHECKED_IN
+  ) {
+    redirect(`/bookings/${booking.id}`);
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <Navbar />
+      <main className="flex-1">
+        <CheckoutClient
+          cancelledFlag={cancelledFlag}
+          booking={{
+            id: booking.id,
+            referenceCode: booking.referenceCode,
+            plateNumber: booking.plateNumber,
+            vehicleType: booking.vehicleType,
+            startTime: booking.startTime.toISOString(),
+            endTime: booking.endTime.toISOString(),
+            hours: booking.hours,
+            totalAmount: booking.totalAmount,
+            status: booking.status,
+            holdExpiresAt: booking.holdExpiresAt?.toISOString() ?? null,
+            establishment: booking.establishment,
+            payment: booking.payment,
+          }}
+        />
+      </main>
+      <Footer />
+    </div>
+  );
+}

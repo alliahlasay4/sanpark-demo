@@ -1,0 +1,127 @@
+import bcrypt from "bcryptjs";
+import { jwtVerify, SignJWT } from "jose";
+import { cookies } from "next/headers";
+import { Role } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+
+const SESSION_COOKIE = "sanpark_session";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+export interface SessionPayload {
+  userId: string;
+  email: string;
+  name: string;
+  role: Role;
+}
+
+function getSecretKey(): Uint8Array {
+  const secret =
+    process.env.AUTH_SECRET ||
+    "sanpark-dev-fallback-secret-change-in-production";
+  return new TextEncoder().encode(secret);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 10);
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string,
+): Promise<boolean> {
+  return bcrypt.compare(password, hash);
+}
+
+export async function signSessionToken(payload: SessionPayload): Promise<string> {
+  return new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    name: payload.name,
+    role: payload.role,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
+    .sign(getSecretKey());
+}
+
+export async function verifySessionToken(
+  token: string,
+): Promise<SessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey());
+    if (
+      typeof payload.userId !== "string" ||
+      typeof payload.email !== "string" ||
+      typeof payload.name !== "string" ||
+      (payload.role !== Role.DRIVER && payload.role !== Role.ADMIN)
+    ) {
+      return null;
+    }
+    return {
+      userId: payload.userId,
+      email: payload.email,
+      name: payload.name,
+      role: payload.role,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function setSessionCookie(payload: SessionPayload): Promise<void> {
+  const token = await signSessionToken(payload);
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  });
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(SESSION_COOKIE);
+}
+
+export async function getSessionUser() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      defaultPlateNumber: true,
+      createdAt: true,
+    },
+  });
+
+  return user;
+}
+
+export async function requireUser() {
+  const user = await getSessionUser();
+  if (!user) {
+    throw new Error("UNAUTHORIZED");
+  }
+  return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== Role.ADMIN) {
+    throw new Error("FORBIDDEN");
+  }
+  return user;
+}

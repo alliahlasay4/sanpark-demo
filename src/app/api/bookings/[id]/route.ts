@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import QRCode from "qrcode";
+import { Role } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
+import { expireStaleHolds } from "@/lib/availability";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireUser();
+    await expireStaleHolds();
+    const { id } = await context.params;
+
+    const booking = await prisma.booking.findUnique({
+      where: { id },
+      include: {
+        establishment: true,
+        payment: true,
+        user: {
+          select: { id: true, name: true, email: true, phone: true },
+        },
+      },
+    });
+
+    if (!booking) {
+      return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+    }
+
+    if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+
+    const qrDataUrl = await QRCode.toDataURL(
+      JSON.stringify({
+        ref: booking.referenceCode,
+        plate: booking.plateNumber,
+        lot: booking.establishment.name,
+      }),
+      { width: 240, margin: 1 },
+    );
+
+    return NextResponse.json({ booking, qrDataUrl });
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+    }
+    console.error("GET /api/bookings/[id] error:", err);
+    return NextResponse.json(
+      { error: "Failed to load booking." },
+      { status: 500 },
+    );
+  }
+}
