@@ -1,4 +1,6 @@
+import { BookingStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getSessionClaims } from "@/lib/auth";
 import {
   getOccupiedSlotCounts,
   scheduleExpireStaleHolds,
@@ -13,14 +15,63 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   scheduleExpireStaleHolds();
   const defaultWindow = getDefaultBookingWindow();
+  const now = new Date();
 
-  const [lots, occupiedMap] = await Promise.all([
+  const [session, lots, occupiedMap] = await Promise.all([
+    getSessionClaims(),
     prisma.establishment.findMany({
       where: { isActive: true },
       orderBy: { hourlyRate: "asc" },
     }),
     getOccupiedSlotCounts(defaultWindow.startTime, defaultWindow.endTime),
   ]);
+
+  let activeBooking: {
+    id: string;
+    referenceCode: string;
+    plateNumber: string;
+    status: BookingStatus;
+    startTime: string;
+    endTime: string;
+    establishmentName: string;
+    establishmentArea: string;
+  } | null = null;
+
+  if (session?.role === Role.DRIVER) {
+    const nextBooking = await prisma.booking.findFirst({
+      where: {
+        userId: session.userId,
+        endTime: { gt: now },
+        OR: [
+          { status: BookingStatus.CHECKED_IN },
+          { status: BookingStatus.CONFIRMED },
+          {
+            status: BookingStatus.PENDING,
+            holdExpiresAt: { gt: now },
+          },
+        ],
+      },
+      include: {
+        establishment: {
+          select: { name: true, area: true },
+        },
+      },
+      orderBy: { startTime: "asc" },
+    });
+
+    if (nextBooking) {
+      activeBooking = {
+        id: nextBooking.id,
+        referenceCode: nextBooking.referenceCode,
+        plateNumber: nextBooking.plateNumber,
+        status: nextBooking.status,
+        startTime: nextBooking.startTime.toISOString(),
+        endTime: nextBooking.endTime.toISOString(),
+        establishmentName: nextBooking.establishment.name,
+        establishmentArea: nextBooking.establishment.area,
+      };
+    }
+  }
 
   const enrichedLots = lots.map((lot) => ({
     id: lot.id,
@@ -57,6 +108,10 @@ export default async function HomePage() {
         defaultDate={defaultWindow.dateStr}
         defaultTime={defaultWindow.startHourStr}
         defaultHours={defaultWindow.hours}
+        sessionUser={
+          session ? { name: session.name, role: session.role } : null
+        }
+        activeBooking={activeBooking}
       />
       <Footer />
     </div>

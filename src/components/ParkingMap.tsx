@@ -9,8 +9,8 @@ import {
   useMap,
   useMapsLibrary,
 } from "@vis.gl/react-google-maps";
-import { MapPin, Search, X } from "lucide-react";
-import { formatPeso } from "@/lib/format";
+import { ExternalLink, MapPin, Search, X } from "lucide-react";
+import { formatPeso, getGoogleMapsDirectionsUrl } from "@/lib/format";
 
 export interface MapEstablishment {
   id: string;
@@ -332,10 +332,16 @@ export function ParkingMap({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3">
-              <span className="text-xs font-medium text-zinc-500">
-                {selectedLot.isCovered ? "Covered facility" : "Open-air lot"}
-              </span>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+              <a
+                href={getGoogleMapsDirectionsUrl(selectedLot.lat, selectedLot.lng)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:text-[#D91012]"
+              >
+                <span>Google Maps</span>
+                <ExternalLink className="h-3.5 w-3.5 text-[#FE181A]" />
+              </a>
               <Link
                 href={`/parking/${selectedLot.slug}${searchParamsString ? `?${searchParamsString}` : ""}`}
                 className="inline-flex min-h-[42px] items-center justify-center rounded-full bg-[#FE181A] px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#D91012]"

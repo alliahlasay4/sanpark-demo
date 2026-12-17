@@ -125,7 +125,7 @@ export async function POST(request: Request) {
           : establishment.hourlyRate;
       const totalAmount = hourlyRateApplied * parsed.data.hours;
       const referenceCode = await generateReferenceCode(tx);
-      const holdExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      const holdExpiresAt = new Date(Date.now() + 20 * 60 * 1000);
 
       // Save user's latest plate as default convenience
       await tx.user.update({

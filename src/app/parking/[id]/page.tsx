@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Clock,
+  ExternalLink,
   Info,
   MapPin,
   ShieldCheck,
@@ -15,7 +16,11 @@ import {
   getAvailableSlots,
   scheduleExpireStaleHolds,
 } from "@/lib/availability";
-import { buildWindowFromInputs, getDefaultBookingWindow } from "@/lib/format";
+import {
+  buildWindowFromInputs,
+  getDefaultBookingWindow,
+  getGoogleMapsDirectionsUrl,
+} from "@/lib/format";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BookingWidget } from "@/components/BookingWidget";
@@ -148,9 +153,20 @@ export default async function ParkingDetailPage({
             </div>
 
             <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-              <h2 className="mb-3 font-display text-lg font-bold text-[#0B0B0D]">
-                Location Map
-              </h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                  Location Map
+                </h2>
+                <a
+                  href={getGoogleMapsDirectionsUrl(lot.lat, lot.lng)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:text-[#D91012]"
+                >
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-[#FE181A]" />
+                </a>
+              </div>
               <SingleLotMap name={lot.name} lat={lot.lat} lng={lot.lng} />
             </div>
           </div>

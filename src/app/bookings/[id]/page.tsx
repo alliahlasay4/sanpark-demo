@@ -72,6 +72,8 @@ export default async function BookingPassPage({
               name: booking.establishment.name,
               address: booking.establishment.address,
               area: booking.establishment.area,
+              lat: booking.establishment.lat,
+              lng: booking.establishment.lng,
               instructions: booking.establishment.instructions,
               openTime: booking.establishment.openTime,
               closeTime: booking.establishment.closeTime,

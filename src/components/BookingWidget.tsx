@@ -221,11 +221,10 @@ export function BookingWidget({
           <span className="text-sm text-zinc-400"> / hour</span>
         </div>
         <span
-          className={`rounded-full px-3 py-1 text-xs font-bold ${
-            availableSlots > 0
-              ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
-              : "bg-zinc-800 text-zinc-300"
-          }`}
+          className={`rounded-full px-3 py-1 text-xs font-bold ${availableSlots > 0
+            ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
+            : "bg-zinc-800 text-zinc-300"
+            }`}
         >
           {checkingSlots
             ? "Checking..."
@@ -247,16 +246,15 @@ export function BookingWidget({
                 type="button"
                 onClick={() => setVehicleType("CAR")}
                 aria-pressed={vehicleType === "CAR"}
-                className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
-                  vehicleType === "CAR"
-                    ? "border-[#FE181A] bg-[#FFF1F1]/50"
-                    : "border-zinc-200 bg-white hover:border-zinc-300"
-                }`}
+                className={`relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-center transition sm:flex-row sm:items-center sm:gap-2 sm:py-2.5 sm:pl-2.5 sm:pr-8 sm:text-left ${vehicleType === "CAR"
+                  ? "border-[#FE181A] bg-[#FFF1F1]/50"
+                  : "border-zinc-200 bg-white hover:border-zinc-300"
+                  }`}
               >
                 <img
                   src="/images/vehicle-car.webp"
                   alt="Car"
-                  className="h-10 w-12 shrink-0 object-contain"
+                  className="h-11 w-14 shrink-0 rounded-lg object-contain sm:h-10 sm:w-10"
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#0B0B0D]">Car</p>
@@ -275,16 +273,15 @@ export function BookingWidget({
                 type="button"
                 onClick={() => setVehicleType("MOTORCYCLE")}
                 aria-pressed={vehicleType === "MOTORCYCLE"}
-                className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
-                  vehicleType === "MOTORCYCLE"
-                    ? "border-[#FE181A] bg-[#FFF1F1]/50"
-                    : "border-zinc-200 bg-white hover:border-zinc-300"
-                }`}
+                className={`relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-center transition sm:flex-row sm:items-center sm:gap-2 sm:py-2.5 sm:pl-2.5 sm:pr-8 sm:text-left ${vehicleType === "MOTORCYCLE"
+                  ? "border-[#FE181A] bg-[#FFF1F1]/50"
+                  : "border-zinc-200 bg-white hover:border-zinc-300"
+                  }`}
               >
                 <img
                   src="/images/vehicle-motorcycle.webp"
                   alt="Motorcycle"
-                  className="h-10 w-12 shrink-0 object-contain"
+                  className="h-11 w-14 shrink-0 rounded-lg object-contain sm:h-10 sm:w-10"
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#0B0B0D]">Motorcycle</p>
@@ -330,25 +327,22 @@ export function BookingWidget({
                     setShowOtherDate(false);
                   }}
                   aria-pressed={selected}
-                  className={`flex min-w-[54px] flex-1 cursor-pointer flex-col items-center rounded-2xl border py-2 transition ${
-                    selected
-                      ? "border-[#FE181A] bg-[#FFF1F1]/60"
-                      : "border-zinc-200 bg-[#F5F5F7]/60 hover:border-zinc-300"
-                  }`}
+                  className={`flex min-w-[54px] flex-1 cursor-pointer flex-col items-center rounded-2xl border py-2 transition ${selected
+                    ? "border-[#FE181A] bg-[#FFF1F1]/60"
+                    : "border-zinc-200 bg-[#F5F5F7]/60 hover:border-zinc-300"
+                    }`}
                 >
                   <span
-                    className={`text-[10px] font-bold tracking-wider ${
-                      selected ? "text-[#D91012]" : "text-zinc-500"
-                    }`}
+                    className={`text-[10px] font-bold tracking-wider ${selected ? "text-[#D91012]" : "text-zinc-500"
+                      }`}
                   >
                     {d.weekday}
                   </span>
                   <span
-                    className={`mt-1 flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm font-bold tabular-nums ${
-                      selected
-                        ? "bg-[#FE181A] text-white shadow-sm"
-                        : "text-[#0B0B0D]"
-                    }`}
+                    className={`mt-1 flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm font-bold tabular-nums ${selected
+                      ? "bg-[#FE181A] text-white shadow-sm"
+                      : "text-[#0B0B0D]"
+                      }`}
                   >
                     {d.dayNum}
                   </span>
@@ -404,11 +398,10 @@ export function BookingWidget({
                     type="button"
                     onClick={() => setTime(slot.value)}
                     aria-pressed={selected}
-                    className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-2 font-mono text-xs font-bold tabular-nums transition ${
-                      selected
-                        ? "border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
-                        : "border-zinc-200 bg-[#F5F5F7] text-[#0B0B0D] hover:border-zinc-300"
-                    }`}
+                    className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-2 font-mono text-xs font-bold tabular-nums transition ${selected
+                      ? "border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
+                      : "border-zinc-200 bg-[#F5F5F7] text-[#0B0B0D] hover:border-zinc-300"
+                      }`}
                   >
                     {slot.label}
                   </button>
@@ -432,11 +425,10 @@ export function BookingWidget({
                   type="button"
                   onClick={() => setHours(h)}
                   aria-pressed={selected}
-                  className={`min-h-[38px] min-w-[46px] cursor-pointer rounded-full border px-3 font-mono text-xs font-bold tabular-nums transition ${
-                    selected
-                      ? "border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"
-                      : "border-zinc-200 bg-white text-[#0B0B0D] hover:border-zinc-400"
-                  }`}
+                  className={`min-h-[38px] min-w-[46px] cursor-pointer rounded-full border px-3 font-mono text-xs font-bold tabular-nums transition ${selected
+                    ? "border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"
+                    : "border-zinc-200 bg-white text-[#0B0B0D] hover:border-zinc-400"
+                    }`}
                 >
                   {h}h
                 </button>
@@ -517,7 +509,7 @@ export function BookingWidget({
         )}
 
         <p className="text-center text-xs text-zinc-500">
-          Your slot is held for 10 minutes while you complete payment at{" "}
+          Your slot is held for 20 minutes while you complete payment at{" "}
           {establishmentName}.
         </p>
       </form>

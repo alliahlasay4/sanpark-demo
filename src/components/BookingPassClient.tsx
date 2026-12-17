@@ -8,11 +8,17 @@ import {
   Calendar,
   Car,
   CheckCircle2,
+  ExternalLink,
   Info,
   MapPin,
   Printer,
 } from "lucide-react";
-import { formatDateTime, formatPeso, formatTimeRange } from "@/lib/format";
+import {
+  formatDateTime,
+  formatPeso,
+  formatTimeRange,
+  getGoogleMapsDirectionsUrl,
+} from "@/lib/format";
 
 interface BookingPassProps {
   booking: {
@@ -30,6 +36,8 @@ interface BookingPassProps {
       name: string;
       address: string;
       area: string;
+      lat: number;
+      lng: number;
       instructions: string;
       openTime: string;
       closeTime: string;
@@ -266,6 +274,20 @@ export function BookingPassClient({
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FE181A]" />
                   <span>{booking.establishment.address}</span>
                 </p>
+                <div className="mt-2.5 flex justify-center sm:justify-start">
+                  <a
+                    href={getGoogleMapsDirectionsUrl(
+                      booking.establishment.lat,
+                      booking.establishment.lng,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="no-print inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3.5 py-1 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:text-[#D91012]"
+                  >
+                    <span>Directions in Google Maps</span>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#FE181A]" />
+                  </a>
+                </div>
               </div>
 
               <div className="space-y-2 border-t border-zinc-100 pt-3 text-sm text-zinc-700">

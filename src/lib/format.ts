@@ -2,6 +2,10 @@ export function formatPeso(amount: number): string {
   return `₱${amount.toLocaleString("en-PH")}`;
 }
 
+export function getGoogleMapsDirectionsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
 export function formatDateTime(dateInput: Date | string): string {
   const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
   return new Intl.DateTimeFormat("en-PH", {

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       }
       if (err.message === "HOLD_EXPIRED") {
         return NextResponse.json(
-          { error: "Your 10-minute reservation hold expired. Please select a slot again." },
+          { error: "Your 20-minute reservation hold expired. Please select a slot again." },
           { status: 409 },
         );
       }

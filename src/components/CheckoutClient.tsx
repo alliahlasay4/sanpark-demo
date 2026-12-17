@@ -199,7 +199,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
           {expired ? (
             <div className="mt-6 rounded-2xl border border-rose-700/30 bg-rose-50 p-6 text-center">
               <p className="font-display text-lg font-bold text-rose-900">
-                This 10-minute slot hold has expired.
+                This 20-minute slot hold has expired.
               </p>
               <p className="mt-1 text-sm text-rose-800">
                 Please select your time slot again to check current availability.
