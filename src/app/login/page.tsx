@@ -20,9 +20,9 @@ export default async function LoginPage({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-[#0B0B0D] lg:bg-[#F5F5F7]">
       <Navbar />
-      <main className="flex-1">
+      <main className="flex flex-1 flex-col">
         <LoginForm nextPath={nextPath} />
       </main>
       <Footer />

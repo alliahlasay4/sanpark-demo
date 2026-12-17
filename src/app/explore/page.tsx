@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { expireStaleHolds, getAvailableSlots } from "@/lib/availability";
 import { buildWindowFromInputs, getDefaultBookingWindow } from "@/lib/format";
@@ -16,11 +17,15 @@ export default async function ExplorePage({
   const sp = await searchParams;
   const defaults = getDefaultBookingWindow();
 
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const area = typeof sp.area === "string" ? sp.area : "All";
   const dateStr = typeof sp.date === "string" ? sp.date : defaults.dateStr;
   const timeStr = typeof sp.time === "string" ? sp.time : defaults.startHourStr;
   const hoursVal =
     typeof sp.hours === "string" ? Number(sp.hours) || defaults.hours : defaults.hours;
+  const vehicleType: "CAR" | "MOTORCYCLE" =
+    sp.vehicleType === "MOTORCYCLE" ? "MOTORCYCLE" : "CAR";
+  const initialView: "list" | "map" = sp.view === "map" ? "map" : "list";
 
   const { startTime, endTime, hours } = buildWindowFromInputs(
     dateStr,
@@ -35,10 +40,19 @@ export default async function ExplorePage({
 
   const areas = Array.from(new Set(allActiveLots.map((l) => l.area)));
 
-  const filteredLots =
-    area && area !== "All"
-      ? allActiveLots.filter((l) => l.area === area)
-      : allActiveLots;
+  const filteredLots = allActiveLots.filter((l) => {
+    if (area && area !== "All" && l.area !== area) return false;
+    if (vehicleType === "MOTORCYCLE" && !l.supportsMotorcycle) return false;
+    if (q) {
+      const ql = q.toLowerCase();
+      return (
+        l.name.toLowerCase().includes(ql) ||
+        l.area.toLowerCase().includes(ql) ||
+        l.address.toLowerCase().includes(ql)
+      );
+    }
+    return true;
+  });
 
   const enriched = await Promise.all(
     filteredLots.map(async (lot) => {
@@ -48,16 +62,21 @@ export default async function ExplorePage({
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
-      <ExploreClient
-        initialLots={enriched}
-        initialArea={area}
-        initialDate={dateStr}
-        initialTime={timeStr}
-        initialHours={hours}
-        areas={areas}
-      />
+      <Suspense fallback={null}>
+        <ExploreClient
+          initialLots={enriched}
+          initialQuery={q}
+          initialArea={area}
+          initialDate={dateStr}
+          initialTime={timeStr}
+          initialHours={hours}
+          initialVehicleType={vehicleType}
+          initialView={initialView}
+          areas={areas}
+        />
+      </Suspense>
       <Footer />
     </div>
   );

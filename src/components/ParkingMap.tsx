@@ -57,7 +57,6 @@ function PlacesDestinationSearch() {
 
   useEffect(() => {
     if (!placesLib || !query.trim() || query.trim().length < 2) {
-      setSuggestions([]);
       return;
     }
 
@@ -73,8 +72,8 @@ function PlacesDestinationSearch() {
             sessionToken: sessionTokenRef.current,
             includedRegionCodes: ["PH"],
             locationBias: {
-              center: { lat: 14.6035, lng: 121.039 },
-              radius: 5000,
+              center: { lat: 14.5995, lng: 120.9842 },
+              radius: 50000,
             },
           });
 
@@ -125,14 +124,21 @@ function PlacesDestinationSearch() {
 
   return (
     <div className="relative z-20 w-full max-w-sm">
-      <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 shadow-md">
-        <Search className="h-4 w-4 shrink-0 text-slate-500" />
+      <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3.5 py-2.5 shadow-lg focus-within:border-[#FE181A]">
+        <Search className="h-4 w-4 shrink-0 text-[#FE181A]" />
         <input
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search landmark (e.g. Greenhills, FilOil)"
-          className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          onChange={(e) => {
+            const val = e.target.value;
+            setQuery(val);
+            if (!val.trim() || val.trim().length < 2) {
+              setSuggestions([]);
+              setOpen(false);
+            }
+          }}
+          placeholder="Search city, mall, or landmark in the Philippines"
+          className="w-full bg-transparent text-sm text-[#0B0B0D] placeholder:text-zinc-400 focus:outline-none"
           aria-label="Search landmark on Google Maps"
         />
         {query && (
@@ -143,7 +149,7 @@ function PlacesDestinationSearch() {
               setSuggestions([]);
               setOpen(false);
             }}
-            className="rounded p-1 text-slate-400 hover:text-slate-700"
+            className="rounded p-1 text-zinc-400 hover:text-[#0B0B0D]"
             aria-label="Clear landmark search"
           >
             <X className="h-4 w-4" />
@@ -152,21 +158,21 @@ function PlacesDestinationSearch() {
       </div>
 
       {open && suggestions.length > 0 && (
-        <ul className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <ul className="mt-1.5 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
           {suggestions.map((item) => (
             <li key={item.placeId}>
               <button
                 type="button"
                 onClick={() => handleSelectSuggestion(item)}
-                className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 cursor-pointer"
+                className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-[#F5F5F7]"
               >
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FE181A]" />
                 <div>
-                  <div className="font-medium text-slate-900">
+                  <div className="font-semibold text-[#0B0B0D]">
                     {item.mainText}
                   </div>
                   {item.secondaryText && (
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-zinc-500">
                       {item.secondaryText}
                     </div>
                   )}
@@ -213,20 +219,24 @@ export function ParkingMap({
 
   if (!apiKey) {
     return (
-      <div className="flex h-full min-h-[420px] w-full flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
-        <MapPin className="h-10 w-10 text-teal-700" />
-        <h3 className="mt-3 text-lg font-semibold text-slate-900">
+      <div className="flex h-full min-h-[420px] w-full flex-col items-center justify-center rounded-3xl border border-zinc-200 bg-white p-6 text-center">
+        <MapPin className="h-10 w-10 text-[#FE181A]" />
+        <h3 className="mt-3 font-display text-lg font-bold text-[#0B0B0D]">
           Google Maps key required
         </h3>
-        <p className="mt-1 max-w-md text-sm text-slate-600">
-          Add <code className="rounded bg-slate-200 px-1.5 py-0.5">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> to your environment variables to render the interactive map.
+        <p className="mt-1 max-w-md text-sm text-zinc-600">
+          Add{" "}
+          <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs">
+            NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+          </code>{" "}
+          to your environment variables to render the interactive map.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100 shadow-sm">
       <APIProvider apiKey={apiKey} region="PH" language="en">
         {showPlacesSearch && (
           <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex justify-start">
@@ -266,14 +276,14 @@ export function ParkingMap({
                 <button
                   type="button"
                   onClick={() => onSelect(lot.id)}
-                  className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-bold shadow-md transition-transform ${
+                  className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs font-bold tabular-nums shadow-md transition-transform ${
                     isSelected
-                      ? "scale-110 border-slate-900 bg-slate-900 text-white"
+                      ? "scale-110 border-[#FE181A] bg-[#FE181A] text-white shadow-lg"
                       : isHovered
-                        ? "scale-105 border-teal-700 bg-teal-700 text-white"
+                        ? "scale-105 border-[#0B0B0D] bg-[#0B0B0D] text-white"
                         : isFull
-                          ? "border-slate-300 bg-slate-200 text-slate-600"
-                          : "border-slate-300 bg-white text-slate-900 hover:border-teal-700 hover:text-teal-800"
+                          ? "border-zinc-300 bg-zinc-200 text-zinc-500"
+                          : "border-zinc-300 bg-white text-[#0B0B0D] hover:border-[#FE181A] hover:text-[#D91012]"
                   }`}
                 >
                   {isFull ? "Full" : `${formatPeso(rate)}/hr`}
@@ -284,49 +294,51 @@ export function ParkingMap({
         </Map>
 
         {selectedLot && (
-          <div className="absolute bottom-3 left-3 right-3 z-10 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+          <div className="absolute bottom-3 left-3 right-3 z-10 mx-auto max-w-md rounded-3xl border border-zinc-200 bg-white p-4 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#D91012]">
                   {selectedLot.area}
                 </p>
-                <h4 className="text-base font-bold text-slate-900">
+                <h4 className="truncate font-display text-base font-bold text-[#0B0B0D]">
                   {selectedLot.name}
                 </h4>
-                <p className="mt-0.5 text-sm text-slate-600">
+                <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
                   {selectedLot.address}
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-lg font-bold text-slate-900">
+                <p className="font-mono text-lg font-bold tabular-nums text-[#0B0B0D]">
                   {formatPeso(
                     vehicleType === "MOTORCYCLE"
                       ? selectedLot.motorcycleRate
                       : selectedLot.hourlyRate,
                   )}
-                  <span className="text-xs font-normal text-slate-500">/hr</span>
+                  <span className="font-sans text-xs font-normal text-zinc-500">
+                    /hr
+                  </span>
                 </p>
                 <p
-                  className={`text-xs font-semibold ${
+                  className={`text-xs font-bold ${
                     selectedLot.availableSlots > 0
-                      ? "text-teal-700"
-                      : "text-rose-600"
+                      ? "text-emerald-700"
+                      : "text-zinc-500"
                   }`}
                 >
                   {selectedLot.availableSlots > 0
-                    ? `${selectedLot.availableSlots} slots open`
+                    ? `${selectedLot.availableSlots} open`
                     : "Fully booked"}
                 </p>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-slate-500">
-                {selectedLot.isCovered ? "Covered parking" : "Open-air lot"}
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+              <span className="text-xs font-medium text-zinc-500">
+                {selectedLot.isCovered ? "Covered facility" : "Open-air lot"}
               </span>
               <Link
                 href={`/parking/${selectedLot.slug}${searchParamsString ? `?${searchParamsString}` : ""}`}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                className="inline-flex min-h-[42px] items-center justify-center rounded-full bg-[#FE181A] px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#D91012]"
               >
                 Reserve Spot →
               </Link>

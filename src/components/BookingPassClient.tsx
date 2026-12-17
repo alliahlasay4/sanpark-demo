@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,6 +45,17 @@ interface BookingPassProps {
   justPaid: boolean;
 }
 
+function formatCountdown(totalSeconds: number): string {
+  const days = Math.floor(totalSeconds / 86400);
+  const rem = totalSeconds % 86400;
+  const hrs = Math.floor(rem / 3600);
+  const mins = Math.floor((rem % 3600) / 60);
+  const secs = rem % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const clock = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+  return days > 0 ? `${days}d ${clock}` : clock;
+}
+
 export function BookingPassClient({
   booking,
   qrDataUrl,
@@ -52,6 +63,55 @@ export function BookingPassClient({
 }: BookingPassProps) {
   const router = useRouter();
   const [cancelling, setCancelling] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const init = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(interval);
+    };
+  }, []);
+
+  const startMs = new Date(booking.startTime).getTime();
+  const endMs = new Date(booking.endTime).getTime();
+  const totalWindowMs = Math.max(1, endMs - startMs);
+
+  const isLiveEligible =
+    booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
+
+  let timerLabel = "PASS STATUS";
+  let timerDisplay = booking.status.replace("_", " ");
+  let progress = 0;
+
+  if (isLiveEligible) {
+    if (nowMs === null) {
+      timerLabel = "LOADING TIMER";
+      timerDisplay = "--:--:--";
+      progress = 1;
+    } else if (nowMs < startMs) {
+      timerLabel = "STARTS IN";
+      timerDisplay = formatCountdown(Math.max(0, Math.floor((startMs - nowMs) / 1000)));
+      progress = 1;
+    } else if (nowMs < endMs) {
+      timerLabel = "TIME REMAINING";
+      timerDisplay = formatCountdown(Math.max(0, Math.floor((endMs - nowMs) / 1000)));
+      progress = Math.max(0, Math.min(1, (endMs - nowMs) / totalWindowMs));
+    } else {
+      timerLabel = "SESSION ENDED";
+      timerDisplay = "00:00:00";
+      progress = 0;
+    }
+  }
+
+  const radius = 84;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - progress);
+  const topdownImage =
+    booking.vehicleType === "MOTORCYCLE"
+      ? "/images/topdown-motorcycle.svg"
+      : "/images/topdown-car.svg";
 
   async function handleCancel() {
     setCancelling(true);
@@ -72,60 +132,121 @@ export function BookingPassClient({
       <div className="no-print mb-4 flex items-center justify-between">
         <Link
           href="/bookings"
-          className="inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-slate-700 hover:text-teal-700"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#0B0B0D] shadow-sm ring-1 ring-zinc-200 transition hover:ring-[#FE181A]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to My Bookings</span>
+          <ArrowLeft className="h-4 w-4 text-[#FE181A]" />
+          <span>Back to My Passes</span>
         </Link>
 
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-sm font-bold text-[#0B0B0D] hover:bg-zinc-50"
         >
-          <Printer className="h-4 w-4" />
+          <Printer className="h-4 w-4 text-[#FE181A]" />
           <span>Print Pass</span>
         </button>
       </div>
 
       {justPaid && (
-        <div className="no-print mb-4 flex items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-teal-900">
-          <CheckCircle2 className="h-6 w-6 shrink-0 text-teal-700" />
+        <div className="no-print mb-4 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+          <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
           <div>
             <p className="font-bold">Payment confirmed — your slot is reserved.</p>
-            <p className="text-sm">
+            <p className="text-sm text-emerald-800">
               Show this QR code or reference number to the parking attendant when you arrive.
             </p>
           </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
-        <div className="bg-slate-900 px-6 py-5 text-white flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-300">
-              SanPark Digital Parking Pass
-            </p>
-            <h1 className="mt-1 font-mono text-3xl font-bold tracking-wider">
-              {booking.referenceCode}
-            </h1>
+      {/* Unified Boarding-Pass Card */}
+      <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xl">
+        {/* Upper Matte-Black Live-Timer Section (Ref #2) */}
+        <div className="relative bg-[#0B0B0D] px-6 pb-8 pt-6 text-white sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#FE181A]">
+                SanPark Digital Pass
+              </p>
+              <h1 className="mt-1 font-mono text-2xl font-extrabold tracking-wider sm:text-3xl">
+                {booking.referenceCode}
+              </h1>
+            </div>
+            <span
+              className={`rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wide ${
+                booking.status === "CONFIRMED" || booking.status === "CHECKED_IN"
+                  ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
+                  : booking.status === "PENDING"
+                    ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30"
+                    : "bg-zinc-800 text-zinc-300"
+              }`}
+            >
+              {booking.status.replace("_", " ")}
+            </span>
           </div>
-          <span
-            className={`rounded-full px-3.5 py-1 text-sm font-bold ${
-              booking.status === "CONFIRMED"
-                ? "bg-teal-500 text-white"
-                : booking.status === "CHECKED_IN"
-                  ? "bg-blue-500 text-white"
-                  : "bg-slate-700 text-slate-200"
-            }`}
-          >
-            {booking.status.replace("_", " ")}
-          </span>
+
+          {/* Circular Progress Ring + Overhead Vehicle Graphic */}
+          <div className="mt-6 flex flex-col items-center">
+            <div className="relative flex h-48 w-48 items-center justify-center">
+              <svg
+                className="h-full w-full -rotate-90"
+                viewBox="0 0 200 200"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="100"
+                  cy="100"
+                  r={radius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="8"
+                />
+                {isLiveEligible && (
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r={radius}
+                    fill="none"
+                    stroke="#FE181A"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={dashOffset}
+                    className="transition-[stroke-dashoffset] duration-700 ease-linear"
+                  />
+                )}
+              </svg>
+
+              <div className="absolute inset-0 flex items-center justify-center p-9">
+                <img
+                  src={topdownImage}
+                  alt={booking.vehicleType}
+                  className="h-full w-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.8)]"
+                />
+              </div>
+            </div>
+
+            <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+              {timerLabel}
+            </p>
+            <p className="mt-1 font-mono text-3xl font-extrabold tabular-nums tracking-wider text-white sm:text-4xl">
+              {timerDisplay}
+            </p>
+          </div>
         </div>
 
+        {/* Perforated Ticket Divider */}
+        <div className="relative flex items-center bg-white">
+          <span className="-ml-3 h-6 w-6 rounded-full bg-[#F5F5F7] ring-1 ring-zinc-200/70" />
+          <div className="w-full border-t-2 border-dashed border-zinc-200" />
+          <span className="-mr-3 h-6 w-6 rounded-full bg-[#F5F5F7] ring-1 ring-zinc-200/70" />
+        </div>
+
+        {/* Lower Crisp White QR Gate Pass & Receipt */}
         <div className="p-6 sm:p-8">
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-            <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="shrink-0 rounded-2xl border-2 border-[#0B0B0D] bg-white p-3 shadow-sm">
               <img
                 src={qrDataUrl}
                 alt={`QR Code for ${booking.referenceCode}`}
@@ -135,25 +256,25 @@ export function BookingPassClient({
 
             <div className="flex-1 space-y-3 text-center sm:text-left">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#D91012]">
                   {booking.establishment.area}
                 </p>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="font-display text-xl font-extrabold text-[#0B0B0D]">
                   {booking.establishment.name}
                 </h2>
-                <p className="mt-1 flex items-start justify-center gap-1.5 text-sm text-slate-600 sm:justify-start">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+                <p className="mt-1 flex items-start justify-center gap-1.5 text-sm text-zinc-600 sm:justify-start">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FE181A]" />
                   <span>{booking.establishment.address}</span>
                 </p>
               </div>
 
-              <div className="space-y-1.5 border-t border-slate-100 pt-3 text-sm text-slate-700">
+              <div className="space-y-2 border-t border-zinc-100 pt-3 text-sm text-zinc-700">
                 <p className="flex items-center justify-center gap-2 font-semibold sm:justify-start">
-                  <Calendar className="h-4 w-4 text-teal-700" />
+                  <Calendar className="h-4 w-4 text-[#FE181A]" />
                   <span>{formatTimeRange(booking.startTime, booking.endTime)}</span>
                 </p>
-                <p className="flex items-center justify-center gap-2 font-semibold sm:justify-start">
-                  <Car className="h-4 w-4 text-teal-700" />
+                <p className="flex items-center justify-center gap-2 font-mono text-xs font-bold uppercase sm:justify-start">
+                  <Car className="h-4 w-4 text-[#FE181A]" />
                   <span>
                     {booking.vehicleType} · Plate: {booking.plateNumber}
                   </span>
@@ -162,40 +283,44 @@ export function BookingPassClient({
             </div>
           </div>
 
-          <div className="mt-6 rounded-xl border border-teal-200 bg-teal-50/70 p-4">
-            <div className="flex items-start gap-2.5">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
+          <div className="mt-6 rounded-2xl bg-[#0B0B0D] p-4 text-white">
+            <div className="flex items-start gap-3">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#FE181A]" />
               <div>
-                <p className="text-sm font-bold text-teal-900">
+                <p className="font-display text-sm font-bold text-white">
                   Arrival Instructions
                 </p>
-                <p className="mt-0.5 text-sm text-teal-900/90">
+                <p className="mt-0.5 text-sm text-zinc-300">
                   {booking.establishment.instructions}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm space-y-2">
+          <div className="mt-5 space-y-2 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-600">
+              <span className="text-zinc-600">
                 Rate ({formatPeso(booking.hourlyRateApplied)}/hr × {booking.hours} hr
                 {booking.hours > 1 ? "s" : ""})
               </span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-mono font-bold tabular-nums text-[#0B0B0D]">
                 {formatPeso(booking.totalAmount)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-600">Payment Method</span>
-              <span className="font-semibold text-slate-900">
-                {booking.payment?.method ?? "Pending"} ({booking.payment?.provider === "PAYMONGO" ? "PayMongo" : "Test Mode"})
+              <span className="text-zinc-600">Payment Method</span>
+              <span className="font-semibold text-[#0B0B0D]">
+                {booking.payment?.method ?? "Pending"} (
+                {booking.payment?.provider === "PAYMONGO"
+                  ? "PayMongo"
+                  : "Test Mode"}
+                )
               </span>
             </div>
             {booking.payment?.paidAt && (
               <div className="flex justify-between">
-                <span className="text-slate-600">Paid At</span>
-                <span className="font-medium text-slate-800">
+                <span className="text-zinc-600">Paid At</span>
+                <span className="font-medium text-zinc-800">
                   {formatDateTime(booking.payment.paidAt)}
                 </span>
               </div>
@@ -208,7 +333,7 @@ export function BookingPassClient({
                 type="button"
                 disabled={cancelling}
                 onClick={handleCancel}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-zinc-300 bg-white px-5 py-2 text-sm font-bold text-[#0B0B0D] hover:bg-zinc-50 disabled:opacity-60"
               >
                 {cancelling ? "Cancelling..." : "Cancel Reservation"}
               </button>

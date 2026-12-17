@@ -1,11 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
-  <rect width="800" height="500" fill="#F8FAFC"/>
-  <rect x="0" y="345" width="800" height="155" fill="#E2E8F0"/>
-  <rect x="120" y="85" width="560" height="275" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
-  <path d="M120 155 L400 85 L680 155" stroke="#0F766E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="175" y="185" width="130" height="135" rx="10" fill="#0F766E" fill-opacity="0.12"/>
-  <rect x="335" y="185" width="130" height="135" rx="10" fill="#0F766E" fill-opacity="0.12"/>
-  <rect x="495" y="185" width="130" height="135" rx="10" fill="#0F766E"/>
-  <text x="560" y="262" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="30" font-weight="700">P</text>
-  <text x="400" y="420" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="20" font-weight="700">WILSON STREET COVERED PARKING</text>
+  <rect width="800" height="500" fill="#F4F4F6"/>
+  <!-- City Blocks -->
+  <rect x="34" y="34" width="146" height="190" rx="10" fill="#EAEAEF"/>
+  <rect x="214" y="34" width="186" height="110" rx="10" fill="#E6E6EC"/>
+  <rect x="434" y="34" width="166" height="110" rx="10" fill="#EAEAEF"/>
+  <rect x="634" y="34" width="132" height="190" rx="10" fill="#E6E6EC"/>
+  <rect x="214" y="180" width="386" height="150" rx="10" fill="#E2E2E8"/>
+  <rect x="34" y="260" width="146" height="205" rx="10" fill="#E6E6EC"/>
+  <rect x="214" y="366" width="386" height="99" rx="10" fill="#EAEAEF"/>
+  <rect x="634" y="260" width="132" height="205" rx="10" fill="#EAEAEF"/>
+  <!-- Streets -->
+  <path d="M0 162H800M0 348H800M196 0V500M616 0V500M416 0V162" stroke="#E4E4E7" stroke-width="18"/>
+  <path d="M0 162H800M196 0V500M616 0V500" stroke="#FFFFFF" stroke-width="12"/>
+  <path d="M0 348H800M416 0V162" stroke="#FFFFFF" stroke-width="10"/>
+  <!-- Radar Pulse & Pin -->
+  <circle cx="468" cy="242" r="76" fill="#FE181A" fill-opacity="0.10"/>
+  <circle cx="468" cy="242" r="44" fill="#FE181A" fill-opacity="0.16"/>
+  <ellipse cx="468" cy="270" rx="22" ry="7" fill="#0B0B0D" fill-opacity="0.18"/>
+  <path d="M468 168C440.386 168 418 190.386 418 218C418 254.5 468 270 468 270C468 270 518 254.5 518 218C518 190.386 495.614 168 468 168Z" fill="#FE181A"/>
+  <circle cx="468" cy="216" r="18" fill="#FFFFFF"/>
+  <!-- Facility Badge -->
+  <rect x="28" y="424" width="224" height="44" rx="22" fill="#0B0B0D"/>
+  <circle cx="52" cy="446" r="5" fill="#FE181A"/>
+  <text x="68" y="452" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">SHADED STREET LOT</text>
 </svg>

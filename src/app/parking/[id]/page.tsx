@@ -35,9 +35,10 @@ export default async function ParkingDetailPage({
   const dateStr = typeof sp.date === "string" ? sp.date : defaults.dateStr;
   const timeStr = typeof sp.time === "string" ? sp.time : defaults.startHourStr;
   const hoursVal =
-    typeof sp.hours === "string" ? Number(sp.hours) || defaults.hours : defaults.hours;
-  const vehicleType =
-    sp.vehicleType === "MOTORCYCLE" ? "MOTORCYCLE" : "CAR";
+    typeof sp.hours === "string"
+      ? Number(sp.hours) || defaults.hours
+      : defaults.hours;
+  const vehicleType = sp.vehicleType === "MOTORCYCLE" ? "MOTORCYCLE" : "CAR";
 
   const lot = await prisma.establishment.findFirst({
     where: { OR: [{ id }, { slug: id }] },
@@ -58,81 +59,84 @@ export default async function ParkingDetailPage({
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
         <Link
           href="/explore"
-          className="inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-slate-700 hover:text-teal-700"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#0B0B0D] shadow-sm ring-1 ring-zinc-200 transition hover:ring-[#FE181A]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 text-[#FE181A]" />
           <span>Back to all parking lots</span>
         </Link>
 
-        <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left Column: Details */}
+        <div className="mt-5 grid grid-cols-1 gap-7 lg:grid-cols-12">
+          {/* Left Column: Facility Details */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <img
-                src={lot.imageUrl}
-                alt={lot.name}
-                className="h-64 w-full border-b border-slate-100 object-cover sm:h-72"
-              />
-              <div className="p-6">
-                <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">
-                  {lot.area} · Sample Partner Lot
-                </p>
-                <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
+            <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
+              <div className="relative h-56 w-full border-b border-zinc-100 bg-[#F4F4F6] sm:h-68">
+                <img
+                  src={lot.imageUrl}
+                  alt={lot.name}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute left-4 top-4 rounded-full bg-[#0B0B0D] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
+                  {lot.area}
+                </span>
+              </div>
+
+              <div className="p-6 sm:p-7">
+                <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] sm:text-3xl">
                   {lot.name}
                 </h1>
-                <p className="mt-2 flex items-start gap-2 text-base text-slate-600">
-                  <MapPin className="mt-1 h-5 w-5 shrink-0 text-teal-700" />
+                <p className="mt-2 flex items-start gap-2 text-base text-zinc-600">
+                  <MapPin className="mt-1 h-5 w-5 shrink-0 text-[#FE181A]" />
                   <span>{lot.address}</span>
                 </p>
 
-                <div className="mt-5 flex flex-wrap gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">
-                    <Clock className="h-4 w-4 text-teal-700" />
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D]">
+                    <Clock className="h-3.5 w-3.5 text-[#FE181A]" />
                     Open {lot.openTime} – {lot.closeTime}
                   </span>
                   {lot.isCovered && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">
-                      <Umbrella className="h-4 w-4 text-teal-700" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D]">
+                      <Umbrella className="h-3.5 w-3.5 text-[#FE181A]" />
                       Covered Bays
                     </span>
                   )}
                   {lot.hasCctv && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">
-                      <ShieldCheck className="h-4 w-4 text-teal-700" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D]">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#FE181A]" />
                       24/7 CCTV
                     </span>
                   )}
                   {lot.hasPwdAccess && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800">
-                      <Users className="h-4 w-4 text-teal-700" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D]">
+                      <Users className="h-3.5 w-3.5 text-[#FE181A]" />
                       PWD Accessible
                     </span>
                   )}
                 </div>
 
-                <div className="mt-6 border-t border-slate-100 pt-5">
-                  <h2 className="text-lg font-bold text-slate-900">
+                <div className="mt-6 border-t border-zinc-100 pt-5">
+                  <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
                     About this parking facility
                   </h2>
-                  <p className="mt-2 text-base text-slate-600">
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-600 sm:text-base">
                     {lot.description}
                   </p>
                 </div>
 
-                <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50/70 p-4">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
+                <div className="mt-5 rounded-2xl bg-[#0B0B0D] p-4 text-white">
+                  <div className="flex items-start gap-3">
+                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#FE181A]" />
                     <div>
-                      <h3 className="text-sm font-bold text-teal-900">
+                      <h3 className="font-display text-sm font-bold text-white">
                         Entry & Gate Instructions
                       </h3>
-                      <p className="mt-1 text-sm text-teal-900/90">
+                      <p className="mt-1 text-sm text-zinc-300">
                         {lot.instructions}
                       </p>
                     </div>
@@ -141,17 +145,17 @@ export default async function ParkingDetailPage({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="mb-3 text-lg font-bold text-slate-900">
+            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-3 font-display text-lg font-bold text-[#0B0B0D]">
                 Location Map
               </h2>
               <SingleLotMap name={lot.name} lat={lot.lat} lng={lot.lng} />
             </div>
           </div>
 
-          {/* Right Column: Booking Form */}
+          {/* Right Column: Ref #3 Booking Widget */}
           <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-24">
+            <div className="lg:sticky lg:top-20">
               <BookingWidget
                 establishmentId={lot.id}
                 establishmentSlug={lot.slug}

@@ -18,19 +18,19 @@ export default async function AdminPage() {
 
   if (user.role !== Role.ADMIN) {
     return (
-      <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
         <Navbar />
         <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center">
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-            <h1 className="text-2xl font-bold text-slate-900">
+          <div className="rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm">
+            <h1 className="font-display text-2xl font-bold text-[#0B0B0D]">
               Admin access required
             </h1>
-            <p className="mt-2 text-base text-slate-600">
+            <p className="mt-2 text-base text-zinc-600">
               You are currently signed in as a driver ({user.email}). Log out and use the Demo Admin account to view the establishment dashboard.
             </p>
             <Link
               href="/explore"
-              className="mt-6 inline-flex min-h-[46px] items-center rounded-xl bg-teal-700 px-5 py-2.5 text-base font-semibold text-white hover:bg-teal-800"
+              className="mt-6 inline-flex min-h-[48px] items-center rounded-full bg-[#FE181A] px-6 py-2.5 text-base font-bold text-white hover:bg-[#D91012]"
             >
               Back to Find Parking
             </Link>
@@ -116,17 +116,24 @@ export default async function AdminPage() {
   }));
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-          Establishment & Admin Dashboard
-        </h1>
-        <p className="mt-1 text-base text-slate-600">
-          Manage incoming reservations, check in arriving vehicles, and update lot rates or slot capacity.
-        </p>
+      <main className="flex-1">
+        <div className="bg-[#0B0B0D] px-4 py-8 text-white sm:px-6">
+          <div className="mx-auto max-w-7xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
+              Partner Operations
+            </span>
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Establishment & Admin Dashboard
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400 sm:text-base">
+              Manage incoming reservations, check in arriving vehicles, and update lot rates or slot capacity across the Philippines.
+            </p>
+          </div>
+        </div>
 
-        <div className="mt-6">
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
           <AdminDashboardClient
             metrics={metrics}
             initialBookings={serializedBookings}

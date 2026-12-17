@@ -59,14 +59,14 @@ export function AdminDashboardClient({
 
   const [newLot, setNewLot] = useState({
     name: "",
-    area: "Greenhills",
+    area: "Metro Manila",
     address: "",
     lat: "14.6035",
     lng: "121.0390",
     hourlyRate: "50",
     motorcycleRate: "25",
     totalSlots: "25",
-    description: "Partner parking facility in San Juan City.",
+    description: "Partner parking facility in the Philippines.",
     instructions: "Show your SanPark QR code to the gate attendant.",
   });
 
@@ -157,14 +157,14 @@ export function AdminDashboardClient({
         setShowAddLot(false);
         setNewLot({
           name: "",
-          area: "Greenhills",
+          area: "Metro Manila",
           address: "",
           lat: "14.6035",
           lng: "121.0390",
           hourlyRate: "50",
           motorcycleRate: "25",
           totalSlots: "25",
-          description: "Partner parking facility in San Juan City.",
+          description: "Partner parking facility in the Philippines.",
           instructions: "Show your SanPark QR code to the gate attendant.",
         });
         setFeedback("New parking establishment added.");
@@ -179,65 +179,73 @@ export function AdminDashboardClient({
     <div className="space-y-8">
       {/* Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-600">Confirmed Bookings</p>
-          <p className="mt-1 text-3xl font-bold text-slate-900">
+        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+            Confirmed Bookings
+          </p>
+          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#0B0B0D]">
             {metrics.confirmedCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-600">Checked In</p>
-          <p className="mt-1 text-3xl font-bold text-teal-700">
+        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+            Checked In
+          </p>
+          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-emerald-700">
             {metrics.checkedInCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-600">Test Revenue</p>
-          <p className="mt-1 text-3xl font-bold text-slate-900">
+        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+            Test Revenue
+          </p>
+          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#0B0B0D]">
             {formatPeso(metrics.totalRevenue)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-600">Current Occupancy</p>
-          <p className="mt-1 text-3xl font-bold text-slate-900">
+        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+            Current Occupancy
+          </p>
+          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#FE181A]">
             {metrics.totalOccupied} / {metrics.totalCapacity}
           </p>
         </div>
       </div>
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
           <span>{feedback}</span>
         </div>
       )}
 
       {/* Reservations & Gate Check-In */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="font-display text-xl font-bold text-[#0B0B0D]">
               Reservations & Gate Check-In
             </h2>
-            <p className="text-sm text-slate-600">
-              Verify driver booking codes (`SP-XXXX`) or plate numbers at the entrance.
+            <p className="text-sm text-zinc-600">
+              Verify driver booking codes (<code className="font-mono">SP-XXXX</code>) or plate numbers at the entrance.
             </p>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search code, plate, or driver..."
-              className="min-h-[42px] w-full rounded-xl border border-slate-300 pl-9 pr-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+              className="min-h-[44px] w-full rounded-2xl border border-zinc-300 bg-[#F5F5F7] pl-10 pr-3.5 text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
         <div className="mt-5 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+            <thead className="border-b border-zinc-200 text-xs font-bold uppercase tracking-wider text-zinc-500">
               <tr>
                 <th className="py-3 pr-4">Code</th>
                 <th className="py-3 pr-4">Driver & Plate</th>
@@ -248,31 +256,39 @@ export function AdminDashboardClient({
                 <th className="py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-zinc-100">
               {filteredBookings.map((b) => (
                 <tr key={b.id} className="align-middle">
-                  <td className="py-3.5 pr-4 font-mono font-bold text-slate-900">
+                  <td className="py-3.5 pr-4 font-mono font-bold text-[#0B0B0D]">
                     {b.referenceCode}
                   </td>
                   <td className="py-3.5 pr-4">
-                    <div className="font-semibold text-slate-900">
+                    <div className="font-bold text-[#0B0B0D]">
                       {b.user.name}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="font-mono text-xs text-zinc-500">
                       {b.vehicleType} · {b.plateNumber}
                     </div>
                   </td>
-                  <td className="py-3.5 pr-4 text-slate-700">
+                  <td className="py-3.5 pr-4 font-medium text-zinc-700">
                     {b.establishment.name}
                   </td>
-                  <td className="py-3.5 pr-4 text-slate-600">
+                  <td className="py-3.5 pr-4 text-zinc-600">
                     {formatTimeRange(b.startTime, b.endTime)}
                   </td>
-                  <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                  <td className="py-3.5 pr-4 font-mono font-bold tabular-nums text-[#0B0B0D]">
                     {formatPeso(b.totalAmount)}
                   </td>
                   <td className="py-3.5 pr-4">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                        b.status === "CONFIRMED" || b.status === "CHECKED_IN"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : b.status === "PENDING"
+                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                            : "border-zinc-200 bg-zinc-100 text-zinc-600"
+                      }`}
+                    >
                       {b.status.replace("_", " ")}
                     </span>
                   </td>
@@ -282,7 +298,7 @@ export function AdminDashboardClient({
                         type="button"
                         disabled={busyId === b.id}
                         onClick={() => handleCheckIn(b.id)}
-                        className="min-h-[36px] cursor-pointer rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                        className="min-h-[36px] cursor-pointer rounded-full bg-[#FE181A] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#D91012] disabled:opacity-50"
                       >
                         Check In
                       </button>
@@ -292,7 +308,7 @@ export function AdminDashboardClient({
                         type="button"
                         disabled={busyId === b.id}
                         onClick={() => handleCancelBooking(b.id)}
-                        className="min-h-[36px] cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        className="min-h-[36px] cursor-pointer rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0B0B0D] hover:bg-zinc-50 disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -306,22 +322,22 @@ export function AdminDashboardClient({
       </section>
 
       {/* Manage Lots */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="font-display text-xl font-bold text-[#0B0B0D]">
               Partner Parking Lots
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-zinc-600">
               Adjust hourly rates, total slot capacity, or add a new establishment.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowAddLot((prev) => !prev)}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#0B0B0D] px-5 text-sm font-bold text-white hover:bg-zinc-800"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-[#FE181A]" />
             <span>{showAddLot ? "Close Form" : "Add Parking Lot"}</span>
           </button>
         </div>
@@ -329,28 +345,30 @@ export function AdminDashboardClient({
         {showAddLot && (
           <form
             onSubmit={handleCreateLot}
-            className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"
+            className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 sm:grid-cols-3"
           >
             <input
               required
               placeholder="Establishment name"
               value={newLot.name}
               onChange={(e) => setNewLot({ ...newLot, name: e.target.value })}
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
             />
             <input
               required
-              placeholder="Area (e.g. Greenhills)"
+              placeholder="Area / City (e.g. Makati, BGC, Cebu)"
               value={newLot.area}
               onChange={(e) => setNewLot({ ...newLot, area: e.target.value })}
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
             />
             <input
               required
               placeholder="Street address"
               value={newLot.address}
-              onChange={(e) => setNewLot({ ...newLot, address: e.target.value })}
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              onChange={(e) =>
+                setNewLot({ ...newLot, address: e.target.value })
+              }
+              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
             />
             <input
               required
@@ -360,7 +378,7 @@ export function AdminDashboardClient({
               onChange={(e) =>
                 setNewLot({ ...newLot, hourlyRate: e.target.value })
               }
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
             />
             <input
               required
@@ -370,12 +388,12 @@ export function AdminDashboardClient({
               onChange={(e) =>
                 setNewLot({ ...newLot, totalSlots: e.target.value })
               }
-              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
             />
             <button
               type="submit"
               disabled={busyId === "create-lot"}
-              className="min-h-[42px] cursor-pointer rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+              className="min-h-[44px] cursor-pointer rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white hover:bg-[#D91012]"
             >
               Save New Lot
             </button>
@@ -386,18 +404,18 @@ export function AdminDashboardClient({
           {lots.map((lot) => (
             <div
               key={lot.id}
-              className="rounded-xl border border-slate-200 p-4 flex flex-col gap-3"
+              className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4 transition hover:border-zinc-300"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase text-teal-700">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#D91012]">
                     {lot.area}
                   </p>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="font-display text-base font-bold text-[#0B0B0D]">
                     {lot.name}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Open right now: {lot.availableNow} / {lot.totalSlots} slots
+                  <p className="font-mono text-xs text-zinc-500">
+                    Open now: {lot.availableNow} / {lot.totalSlots} slots
                   </p>
                 </div>
                 <button
@@ -405,19 +423,19 @@ export function AdminDashboardClient({
                   onClick={() =>
                     handleUpdateLot(lot.id, { isActive: !lot.isActive })
                   }
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold ${
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold ${
                     lot.isActive
-                      ? "bg-teal-50 text-teal-800"
-                      : "bg-slate-200 text-slate-600"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-zinc-200 bg-zinc-100 text-zinc-600"
                   }`}
                 >
                   {lot.isActive ? "Active" : "Paused"}
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium text-slate-700">
-                  Rate: {formatPeso(lot.hourlyRate)}/hr
+              <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 text-sm">
+                <span className="font-mono font-bold text-[#0B0B0D]">
+                  {formatPeso(lot.hourlyRate)}/hr
                 </span>
                 <button
                   type="button"
@@ -426,7 +444,7 @@ export function AdminDashboardClient({
                       hourlyRate: lot.hourlyRate + 5,
                     })
                   }
-                  className="cursor-pointer rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50"
+                  className="cursor-pointer rounded-full border border-zinc-300 px-3 py-1 text-xs font-bold hover:border-[#FE181A] hover:text-[#D91012]"
                 >
                   +₱5
                 </button>
@@ -437,11 +455,11 @@ export function AdminDashboardClient({
                       hourlyRate: Math.max(15, lot.hourlyRate - 5),
                     })
                   }
-                  className="cursor-pointer rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50"
+                  className="cursor-pointer rounded-full border border-zinc-300 px-3 py-1 text-xs font-bold hover:border-[#FE181A] hover:text-[#D91012]"
                 >
                   -₱5
                 </button>
-                <span className="ml-auto font-medium text-slate-700">
+                <span className="ml-auto font-mono text-xs font-bold text-zinc-600">
                   Slots: {lot.totalSlots}
                 </span>
                 <button
@@ -451,7 +469,7 @@ export function AdminDashboardClient({
                       totalSlots: lot.totalSlots + 5,
                     })
                   }
-                  className="cursor-pointer rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50"
+                  className="cursor-pointer rounded-full bg-[#0B0B0D] px-3 py-1 text-xs font-bold text-white hover:bg-zinc-800"
                 >
                   +5 slots
                 </button>

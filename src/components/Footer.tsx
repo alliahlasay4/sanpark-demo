@@ -2,25 +2,32 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="no-print mt-auto border-t border-slate-200 bg-slate-50">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="no-print mt-auto border-t border-white/10 bg-[#0B0B0D] pb-24 text-zinc-400 md:pb-8">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <p className="font-semibold text-slate-900">SanPark Prototype</p>
-          <p className="mt-1">
-            Sample partner establishments shown are for prototype demonstration in San Juan City.
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FE181A] font-display text-sm font-extrabold text-white">
+              P
+            </span>
+            <p className="font-display text-base font-bold text-white">
+              San<span className="text-[#FE181A]">Park</span>
+            </p>
+          </div>
+          <p className="mt-2 max-w-md text-zinc-400">
+            Partner parking reservations across the Philippines with instant digital QR gate passes.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-5 font-medium text-slate-700">
-          <Link href="/explore" className="hover:text-teal-700">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-medium text-zinc-300">
+          <Link href="/explore" className="transition hover:text-[#FE181A]">
             Find Parking
           </Link>
-          <Link href="/bookings" className="hover:text-teal-700">
+          <Link href="/bookings" className="transition hover:text-[#FE181A]">
             My Bookings
           </Link>
-          <Link href="/login" className="hover:text-teal-700">
+          <Link href="/login" className="transition hover:text-[#FE181A]">
             Sign In / Demo Accounts
           </Link>
-          <Link href="/admin" className="hover:text-teal-700">
+          <Link href="/admin" className="transition hover:text-[#FE181A]">
             Establishment Admin
           </Link>
         </div>

@@ -1,13 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
-  <rect width="800" height="500" fill="#F0FDFA"/>
-  <rect x="0" y="345" width="800" height="155" fill="#CCFBF1"/>
-  <rect x="105" y="95" width="590" height="260" rx="16" fill="#FFFFFF" stroke="#99F6E4" stroke-width="3"/>
-  <rect x="145" y="135" width="90" height="180" rx="10" fill="#0F766E"/>
-  <text x="190" y="235" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="34" font-weight="700">P</text>
-  <rect x="265" y="150" width="380" height="32" rx="6" fill="#0F172A"/>
-  <text x="455" y="172" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="16" font-weight="700">J. RUIZ STATION PARK &amp; RIDE</text>
-  <rect x="265" y="205" width="380" height="22" rx="4" fill="#E2E8F0"/>
-  <rect x="265" y="240" width="290" height="22" rx="4" fill="#E2E8F0"/>
-  <rect x="265" y="280" width="180" height="34" rx="8" fill="#CCFBF1"/>
-  <text x="355" y="303" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="15" font-weight="700">2-MIN WALK TO LRT-2</text>
+  <rect width="800" height="500" fill="#F4F4F6"/>
+  <!-- Transit Corridor & Blocks -->
+  <rect x="34" y="34" width="210" height="106" rx="10" fill="#EAEAEF"/>
+  <rect x="284" y="34" width="230" height="106" rx="10" fill="#E6E6EC"/>
+  <rect x="554" y="34" width="212" height="106" rx="10" fill="#EAEAEF"/>
+  <rect x="34" y="210" width="210" height="150" rx="10" fill="#E6E6EC"/>
+  <rect x="284" y="210" width="230" height="150" rx="10" fill="#E2E2E8"/>
+  <rect x="554" y="210" width="212" height="150" rx="10" fill="#EAEAEF"/>
+  <rect x="34" y="394" width="732" height="74" rx="10" fill="#EAEAEF"/>
+  <!-- Transit Line + Roads -->
+  <path d="M0 164H800" stroke="#D4D4D8" stroke-width="24"/>
+  <path d="M0 164H800" stroke="#FFFFFF" stroke-width="10"/>
+  <path d="M0 164H800" stroke="#0B0B0D" stroke-opacity="0.15" stroke-width="2" stroke-dasharray="10 8"/>
+  <path d="M0 378H800M264 0V500M534 0V500" stroke="#FFFFFF" stroke-width="14"/>
+  <!-- Radar Pulse & Pin -->
+  <circle cx="516" cy="222" r="78" fill="#FE181A" fill-opacity="0.10"/>
+  <circle cx="516" cy="222" r="46" fill="#FE181A" fill-opacity="0.16"/>
+  <ellipse cx="516" cy="250" rx="22" ry="7" fill="#0B0B0D" fill-opacity="0.18"/>
+  <path d="M516 148C488.386 148 466 170.386 466 198C466 234.5 516 250 516 250C516 250 566 234.5 566 198C566 170.386 543.614 148 516 148Z" fill="#FE181A"/>
+  <circle cx="516" cy="196" r="18" fill="#FFFFFF"/>
+  <!-- Facility Badge -->
+  <rect x="28" y="424" width="234" height="44" rx="22" fill="#0B0B0D"/>
+  <circle cx="52" cy="446" r="5" fill="#FE181A"/>
+  <text x="68" y="452" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">TRANSIT PARK &amp; RIDE</text>
 </svg>

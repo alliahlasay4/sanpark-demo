@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Car, Clock, Lock } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarDays,
+  Car,
+  Check,
+  Clock,
+  Lock,
+} from "lucide-react";
 import { formatPeso } from "@/lib/format";
 
 interface BookingWidgetProps {
@@ -26,6 +33,42 @@ interface BookingWidgetProps {
   } | null;
 }
 
+const DURATION_OPTIONS = [1, 2, 3, 4, 6, 8, 12];
+const TIME_SLOTS = Array.from({ length: 18 }, (_, idx) => {
+  const hour = idx + 6;
+  const hh = String(hour).padStart(2, "0");
+  const labelHour = hour % 12 === 0 ? 12 : hour % 12;
+  const ampm = hour < 12 ? "AM" : "PM";
+  return {
+    value: `${hh}:00`,
+    label: `${labelHour}:00 ${ampm}`,
+  };
+});
+
+function getNext7ManilaDays() {
+  const days: { dateStr: string; weekday: string; dayNum: string }[] = [];
+  const now = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    const dateStr = `${get("year")}-${get("month")}-${get("day")}`;
+    const weekday = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Manila",
+      weekday: "short",
+    })
+      .format(d)
+      .toUpperCase();
+    days.push({ dateStr, weekday, dayNum: get("day") });
+  }
+  return days;
+}
+
 export function BookingWidget({
   establishmentId,
   establishmentSlug,
@@ -42,8 +85,16 @@ export function BookingWidget({
   user,
 }: BookingWidgetProps) {
   const router = useRouter();
+  const next7Days = useMemo(() => getNext7ManilaDays(), []);
+
   const [date, setDate] = useState(initialDate);
+  const [showOtherDate, setShowOtherDate] = useState(
+    () => !next7Days.some((d) => d.dateStr === initialDate),
+  );
   const [time, setTime] = useState(initialTime);
+  const [showCustomTime, setShowCustomTime] = useState(
+    () => !TIME_SLOTS.some((s) => s.value === initialTime),
+  );
   const [hours, setHours] = useState(initialHours);
   const [vehicleType, setVehicleType] = useState<"CAR" | "MOTORCYCLE">(
     supportsMotorcycle ? initialVehicleType : "CAR",
@@ -160,109 +211,244 @@ export function BookingWidget({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md">
-      <div className="flex items-baseline justify-between border-b border-slate-100 pb-4">
+    <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-lg">
+      {/* Matte-Black Header Bar */}
+      <div className="flex items-center justify-between bg-[#0B0B0D] px-6 py-4 text-white">
         <div>
-          <span className="text-3xl font-bold text-slate-900">
+          <span className="font-mono text-2xl font-extrabold tabular-nums text-white">
             {formatPeso(activeRate)}
           </span>
-          <span className="text-base text-slate-500"> / hour</span>
+          <span className="text-sm text-zinc-400"> / hour</span>
         </div>
         <span
-          className={`rounded-full px-3 py-1 text-sm font-semibold ${
+          className={`rounded-full px-3 py-1 text-xs font-bold ${
             availableSlots > 0
-              ? "bg-teal-50 text-teal-800"
-              : "bg-rose-50 text-rose-700"
+              ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
+              : "bg-zinc-800 text-zinc-300"
           }`}
         >
           {checkingSlots
             ? "Checking..."
             : availableSlots > 0
-              ? `${availableSlots} of ${totalSlots} slots open`
+              ? `${availableSlots} of ${totalSlots} open`
               : "No slots open"}
         </span>
       </div>
 
-      <form onSubmit={handleReserve} className="mt-5 space-y-4">
+      <form onSubmit={handleReserve} className="space-y-5 p-6">
+        {/* Visual Vehicle Cards */}
         {supportsMotorcycle && (
           <div>
-            <span className="block text-sm font-semibold text-slate-700 mb-1.5">
+            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-500">
               Vehicle Type
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setVehicleType("CAR")}
-                className={`min-h-[44px] cursor-pointer rounded-xl border px-3 text-sm font-semibold transition ${
+                aria-pressed={vehicleType === "CAR"}
+                className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
                   vehicleType === "CAR"
-                    ? "border-teal-700 bg-teal-50 text-teal-800"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-[#FE181A] bg-[#FFF1F1]/50"
+                    : "border-zinc-200 bg-white hover:border-zinc-300"
                 }`}
               >
-                Car ({formatPeso(hourlyRate)}/hr)
+                <img
+                  src="/images/vehicle-car.png"
+                  alt="Car"
+                  className="h-10 w-12 shrink-0 object-contain"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#0B0B0D]">Car</p>
+                  <p className="font-mono text-xs font-semibold tabular-nums text-zinc-600">
+                    {formatPeso(hourlyRate)}/hr
+                  </p>
+                </div>
+                {vehicleType === "CAR" && (
+                  <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                )}
               </button>
+
               <button
                 type="button"
                 onClick={() => setVehicleType("MOTORCYCLE")}
-                className={`min-h-[44px] cursor-pointer rounded-xl border px-3 text-sm font-semibold transition ${
+                aria-pressed={vehicleType === "MOTORCYCLE"}
+                className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
                   vehicleType === "MOTORCYCLE"
-                    ? "border-teal-700 bg-teal-50 text-teal-800"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-[#FE181A] bg-[#FFF1F1]/50"
+                    : "border-zinc-200 bg-white hover:border-zinc-300"
                 }`}
               >
-                Motorcycle ({formatPeso(motorcycleRate)}/hr)
+                <img
+                  src="/images/vehicle-motorcycle.png"
+                  alt="Motorcycle"
+                  className="h-10 w-12 shrink-0 object-contain"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#0B0B0D]">Motorcycle</p>
+                  <p className="font-mono text-xs font-semibold tabular-nums text-zinc-600">
+                    {formatPeso(motorcycleRate)}/hr
+                  </p>
+                </div>
+                {vehicleType === "MOTORCYCLE" && (
+                  <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                )}
               </button>
             </div>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-slate-700">Date</span>
+        {/* Ref #3 Horizontal 7-Day Date Strip */}
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <CalendarDays className="h-3.5 w-3.5 text-[#FE181A]" />
+              Select Date
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowOtherDate((prev) => !prev)}
+              className="cursor-pointer text-xs font-bold text-[#D91012] hover:underline"
+            >
+              {showOtherDate ? "Hide calendar" : "Other date"}
+            </button>
+          </div>
+
+          <div className="snap-strip no-scrollbar flex gap-2 overflow-x-auto pb-1">
+            {next7Days.map((d) => {
+              const selected = date === d.dateStr;
+              return (
+                <button
+                  key={d.dateStr}
+                  type="button"
+                  onClick={() => {
+                    setDate(d.dateStr);
+                    setShowOtherDate(false);
+                  }}
+                  aria-pressed={selected}
+                  className={`flex min-w-[54px] flex-1 cursor-pointer flex-col items-center rounded-2xl border py-2 transition ${
+                    selected
+                      ? "border-[#FE181A] bg-[#FFF1F1]/60"
+                      : "border-zinc-200 bg-[#F5F5F7]/60 hover:border-zinc-300"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] font-bold tracking-wider ${
+                      selected ? "text-[#D91012]" : "text-zinc-500"
+                    }`}
+                  >
+                    {d.weekday}
+                  </span>
+                  <span
+                    className={`mt-1 flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm font-bold tabular-nums ${
+                      selected
+                        ? "bg-[#FE181A] text-white shadow-sm"
+                        : "text-[#0B0B0D]"
+                    }`}
+                  >
+                    {d.dayNum}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {showOtherDate && (
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
-              className="min-h-[46px] rounded-xl border border-slate-300 px-3 text-base text-slate-900 focus:border-teal-700 focus:outline-none"
+              aria-label="Custom parking date"
+              className="mt-2.5 min-h-[44px] w-full rounded-xl border border-zinc-300 px-3 text-sm font-medium text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
             />
-          </label>
+          )}
+        </div>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-slate-700">
+        {/* Ref #3 Scrollable Time Pills */}
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <Clock className="h-3.5 w-3.5 text-[#FE181A]" />
               Arrival Time
             </span>
+            <button
+              type="button"
+              onClick={() => setShowCustomTime((prev) => !prev)}
+              className="cursor-pointer text-xs font-bold text-[#D91012] hover:underline"
+            >
+              {showCustomTime ? "Use hourly pills" : "Custom time"}
+            </button>
+          </div>
+
+          {showCustomTime ? (
             <input
               type="time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
               required
-              className="min-h-[46px] rounded-xl border border-slate-300 px-3 text-base text-slate-900 focus:border-teal-700 focus:outline-none"
+              aria-label="Custom arrival time"
+              className="min-h-[44px] w-full rounded-xl border border-zinc-300 px-3 text-sm font-medium text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
             />
-          </label>
+          ) : (
+            <div className="snap-strip no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              {TIME_SLOTS.map((slot) => {
+                const selected = time === slot.value;
+                return (
+                  <button
+                    key={slot.value}
+                    type="button"
+                    onClick={() => setTime(slot.value)}
+                    aria-pressed={selected}
+                    className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-2 font-mono text-xs font-bold tabular-nums transition ${
+                      selected
+                        ? "border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
+                        : "border-zinc-200 bg-[#F5F5F7] text-[#0B0B0D] hover:border-zinc-300"
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-            <Clock className="h-4 w-4 text-teal-700" />
+        {/* Duration Chips */}
+        <div>
+          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-500">
             Duration
           </span>
-          <select
-            value={hours}
-            onChange={(e) => setHours(Number(e.target.value))}
-            className="min-h-[46px] rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-teal-700 focus:outline-none"
-          >
-            {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
-              <option key={h} value={h}>
-                {h} hour{h > 1 ? "s" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="flex flex-wrap gap-2">
+            {DURATION_OPTIONS.map((h) => {
+              const selected = hours === h;
+              return (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setHours(h)}
+                  aria-pressed={selected}
+                  className={`min-h-[38px] min-w-[46px] cursor-pointer rounded-full border px-3 font-mono text-xs font-bold tabular-nums transition ${
+                    selected
+                      ? "border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"
+                      : "border-zinc-200 bg-white text-[#0B0B0D] hover:border-zinc-400"
+                  }`}
+                >
+                  {h}h
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
+        {/* Plate Number */}
         <label className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-            <Car className="h-4 w-4 text-teal-700" />
+          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+            <Car className="h-3.5 w-3.5 text-[#FE181A]" />
             Plate Number
           </span>
           <input
@@ -272,36 +458,36 @@ export function BookingWidget({
             placeholder="e.g. NAA 4821"
             maxLength={16}
             required
-            className="min-h-[46px] rounded-xl border border-slate-300 px-3.5 text-base font-semibold uppercase tracking-wider text-slate-900 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+            className="min-h-[48px] rounded-2xl border border-zinc-300 bg-[#F5F5F7] px-4 font-mono text-base font-bold uppercase tracking-widest text-[#0B0B0D] placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-zinc-400 focus:border-[#FE181A] focus:bg-white focus:outline-none"
           />
         </label>
 
         {/* Price Summary */}
-        <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700 space-y-2 border border-slate-200">
+        <div className="space-y-2 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-sm text-zinc-700">
           <div className="flex justify-between">
             <span>
               {formatPeso(activeRate)} × {hours} hour{hours > 1 ? "s" : ""}
             </span>
-            <span className="font-medium text-slate-900">
+            <span className="font-mono font-semibold tabular-nums text-[#0B0B0D]">
               {formatPeso(totalAmount)}
             </span>
           </div>
           <div className="flex justify-between">
             <span>Booking fee</span>
-            <span className="font-medium text-teal-700">Free</span>
+            <span className="font-bold text-emerald-700">Free</span>
           </div>
-          <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+          <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-extrabold text-[#0B0B0D]">
             <span>Total due</span>
-            <span>{formatPeso(totalAmount)}</span>
+            <span className="font-mono tabular-nums">{formatPeso(totalAmount)}</span>
           </div>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+            className="flex items-start gap-2 rounded-2xl border border-rose-700/40 bg-rose-50 p-3.5 text-sm font-medium text-rose-900"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
             <span>{error}</span>
           </div>
         )}
@@ -310,7 +496,7 @@ export function BookingWidget({
           <button
             type="submit"
             disabled={submitting || availableSlots <= 0}
-            className="inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:shadow-none"
           >
             <Lock className="h-4 w-4" />
             <span>
@@ -324,13 +510,13 @@ export function BookingWidget({
         ) : (
           <Link
             href={`/login?next=${encodeURIComponent(`/parking/${establishmentSlug}`)}`}
-            className="inline-flex min-h-[50px] w-full items-center justify-center rounded-xl bg-teal-700 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-teal-800"
+            className="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012]"
           >
             Log in to Reserve ({formatPeso(totalAmount)})
           </Link>
         )}
 
-        <p className="text-center text-xs text-slate-500">
+        <p className="text-center text-xs text-zinc-500">
           Your slot is held for 10 minutes while you complete payment at{" "}
           {establishmentName}.
         </p>

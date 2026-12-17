@@ -14,9 +14,9 @@ export function SingleLotMap({ name, lat, lng }: SingleLotMapProps) {
 
   if (!apiKey) {
     return (
-      <div className="flex h-[280px] w-full flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
-        <MapPin className="h-8 w-8 text-teal-700" />
-        <p className="mt-2 text-sm text-slate-600">
+      <div className="flex h-[280px] w-full flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-center">
+        <MapPin className="h-8 w-8 text-[#FE181A]" />
+        <p className="mt-2 text-sm text-zinc-600">
           Add Google Maps API key to preview lot location.
         </p>
       </div>
@@ -24,7 +24,7 @@ export function SingleLotMap({ name, lat, lng }: SingleLotMapProps) {
   }
 
   return (
-    <div className="h-[280px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+    <div className="h-[280px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
       <APIProvider apiKey={apiKey} region="PH" language="en">
         <Map
           mapId="DEMO_MAP_ID"
@@ -37,8 +37,11 @@ export function SingleLotMap({ name, lat, lng }: SingleLotMapProps) {
           className="h-full w-full"
         >
           <AdvancedMarker position={{ lat, lng }} title={name}>
-            <div className="rounded-full border-2 border-white bg-teal-700 px-3 py-1.5 text-sm font-bold text-white shadow-lg">
-              P · {name}
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-white bg-[#0B0B0D] py-1 pl-1.5 pr-3 text-xs font-bold text-white shadow-lg">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FE181A] font-display text-xs font-extrabold text-white">
+                P
+              </span>
+              <span>{name}</span>
             </div>
           </AdvancedMarker>
         </Map>

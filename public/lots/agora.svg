@@ -1,13 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
-  <rect width="800" height="500" fill="#FEFCE8"/>
-  <rect x="0" y="350" width="800" height="150" fill="#FEF08A" fill-opacity="0.45"/>
-  <rect x="100" y="105" width="600" height="255" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
-  <rect x="145" y="150" width="510" height="55" rx="8" fill="#0F172A"/>
-  <text x="400" y="185" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="20" font-weight="700">AGORA COMMERCIAL COMPLEX LOT</text>
-  <rect x="145" y="230" width="155" height="90" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="2"/>
-  <rect x="322" y="230" width="155" height="90" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="2"/>
-  <rect x="500" y="230" width="155" height="90" rx="8" fill="#0F766E"/>
-  <text x="222" y="282" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="18" font-weight="700">BAY A</text>
-  <text x="400" y="282" text-anchor="middle" fill="#0F766E" font-family="system-ui, sans-serif" font-size="18" font-weight="700">BAY B</text>
-  <text x="577" y="282" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="18" font-weight="700">PWD / EV</text>
+  <rect width="800" height="500" fill="#F4F4F6"/>
+  <!-- City Blocks -->
+  <rect x="40" y="34" width="240" height="130" rx="10" fill="#EAEAEF"/>
+  <rect x="320" y="34" width="190" height="130" rx="10" fill="#E6E6EC"/>
+  <rect x="550" y="34" width="210" height="130" rx="10" fill="#EAEAEF"/>
+  <rect x="40" y="204" width="240" height="146" rx="10" fill="#E2E2E8"/>
+  <rect x="320" y="204" width="190" height="146" rx="10" fill="#EAEAEF"/>
+  <rect x="550" y="204" width="210" height="146" rx="10" fill="#E6E6EC"/>
+  <rect x="40" y="388" width="470" height="80" rx="10" fill="#EAEAEF"/>
+  <rect x="550" y="388" width="210" height="80" rx="10" fill="#E6E6EC"/>
+  <!-- Streets -->
+  <path d="M0 184H800M0 368H800M300 0V500M530 0V500" stroke="#E4E4E7" stroke-width="18"/>
+  <path d="M0 184H800M300 0V500" stroke="#FFFFFF" stroke-width="14"/>
+  <path d="M0 368H800M530 0V500" stroke="#FFFFFF" stroke-width="11"/>
+  <!-- Radar Pulse & Pin -->
+  <circle cx="310" cy="240" r="78" fill="#FE181A" fill-opacity="0.10"/>
+  <circle cx="310" cy="240" r="46" fill="#FE181A" fill-opacity="0.16"/>
+  <ellipse cx="310" cy="268" rx="22" ry="7" fill="#0B0B0D" fill-opacity="0.18"/>
+  <path d="M310 166C282.386 166 260 188.386 260 216C260 252.5 310 268 310 268C310 268 360 252.5 360 216C360 188.386 337.614 166 310 166Z" fill="#FE181A"/>
+  <circle cx="310" cy="214" r="18" fill="#FFFFFF"/>
+  <!-- Facility Badge -->
+  <rect x="28" y="424" width="246" height="44" rx="22" fill="#0B0B0D"/>
+  <circle cx="52" cy="446" r="5" fill="#FE181A"/>
+  <text x="68" y="452" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">COMMERCIAL COMPLEX</text>
 </svg>

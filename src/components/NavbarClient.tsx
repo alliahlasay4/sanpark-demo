@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { CalendarCheck, LogOut, MapPin, Menu, ShieldCheck, User, X } from "lucide-react";
+import { CalendarCheck, LogOut, MapPin, ShieldCheck, User } from "lucide-react";
 
 interface NavbarUser {
   id: string;
@@ -15,14 +15,12 @@ interface NavbarUser {
 export function NavbarClient({ user }: { user: NavbarUser | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      setMenuOpen(false);
       router.push("/");
       router.refresh();
     } finally {
@@ -30,44 +28,46 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
     }
   }
 
-  const linkClass = (href: string) =>
-    `inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-base font-medium transition-colors ${
-      pathname === href || (href !== "/" && pathname.startsWith(href))
-        ? "bg-teal-50 text-teal-800 font-semibold"
-        : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+  const linkClass = (href: string) => {
+    const active = pathname === href || (href !== "/" && pathname.startsWith(href));
+    return `inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+      active
+        ? "bg-white/12 text-white border border-white/15"
+        : "text-zinc-300 hover:bg-white/8 hover:text-white"
     }`;
+  };
 
   return (
     <>
-      <nav className="hidden md:flex items-center gap-2" aria-label="Main navigation">
+      <nav className="hidden md:flex items-center gap-1.5" aria-label="Main navigation">
         <Link href="/explore" className={linkClass("/explore")}>
-          <MapPin className="h-4 w-4" />
+          <MapPin className="h-4 w-4 text-[#FE181A]" />
           <span>Find Parking</span>
         </Link>
 
         {user && (
           <Link href="/bookings" className={linkClass("/bookings")}>
-            <CalendarCheck className="h-4 w-4" />
+            <CalendarCheck className="h-4 w-4 text-[#FE181A]" />
             <span>My Bookings</span>
           </Link>
         )}
 
         {user?.role === "ADMIN" && (
           <Link href="/admin" className={linkClass("/admin")}>
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4 text-[#FE181A]" />
             <span>Admin Dashboard</span>
           </Link>
         )}
       </nav>
 
-      <div className="hidden md:flex items-center gap-3">
+      <div className="hidden md:flex items-center gap-2.5">
         {user ? (
           <>
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              <User className="h-4 w-4 text-teal-700" />
-              <span className="font-medium text-slate-900">{user.name}</span>
+            <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-sm text-zinc-200">
+              <User className="h-4 w-4 text-[#FE181A]" />
+              <span className="font-semibold text-white">{user.name}</span>
               {user.role === "ADMIN" && (
-                <span className="rounded bg-teal-700 px-1.5 py-0.5 text-xs font-semibold text-white">
+                <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                   Admin
                 </span>
               )}
@@ -76,7 +76,7 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-transparent px-4 py-1.5 text-sm font-semibold text-zinc-200 transition hover:border-white/40 hover:bg-white/8 hover:text-white disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" />
               <span>{loggingOut ? "Signing out..." : "Log out"}</span>
@@ -86,13 +86,13 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
           <>
             <Link
               href="/login"
-              className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 hover:bg-slate-50"
+              className="inline-flex min-h-[40px] items-center rounded-full border border-white/20 px-4 py-1.5 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/8"
             >
               Log in
             </Link>
             <Link
               href="/register"
-              className="inline-flex min-h-[44px] items-center rounded-lg bg-teal-700 px-4 py-2 text-base font-semibold text-white hover:bg-teal-800"
+              className="inline-flex min-h-[40px] items-center rounded-full bg-[#FE181A] px-5 py-1.5 text-sm font-bold text-white shadow-[0_4px_14px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012]"
             >
               Sign up
             </Link>
@@ -100,85 +100,37 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setMenuOpen((prev) => !prev)}
-        className="md:hidden inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-base font-medium text-slate-800"
-        aria-expanded={menuOpen}
-        aria-label="Toggle navigation menu"
-      >
-        {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        <span>Menu</span>
-      </button>
-
-      {menuOpen && (
-        <div className="md:hidden absolute left-0 right-0 top-full border-b border-slate-200 bg-white p-4 shadow-lg">
-          <div className="flex flex-col gap-2">
+      {/* Compact mobile top-right pill (primary navigation is handled by MobileBottomNav) */}
+      <div className="flex md:hidden items-center gap-2">
+        {user ? (
+          user.role === "ADMIN" ? (
             <Link
-              href="/explore"
-              onClick={() => setMenuOpen(false)}
-              className={linkClass("/explore")}
+              href="/admin"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FE181A] px-3 py-1 text-xs font-bold text-white"
             >
-              <MapPin className="h-4 w-4" />
-              <span>Find Parking</span>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Admin</span>
             </Link>
-            {user && (
-              <Link
-                href="/bookings"
-                onClick={() => setMenuOpen(false)}
-                className={linkClass("/bookings")}
-              >
-                <CalendarCheck className="h-4 w-4" />
-                <span>My Bookings</span>
-              </Link>
-            )}
-            {user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                onClick={() => setMenuOpen(false)}
-                className={linkClass("/admin")}
-              >
-                <ShieldCheck className="h-4 w-4" />
-                <span>Admin Dashboard</span>
-              </Link>
-            )}
-            <hr className="my-2 border-slate-200" />
-            {user ? (
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-sm font-medium text-slate-700">
-                  Signed in as <strong className="text-slate-900">{user.name}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-base font-medium text-slate-800"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Log out</span>
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-base font-medium text-slate-800"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-teal-700 px-4 py-2 text-base font-semibold text-white"
-                >
-                  Sign up
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+          ) : (
+            <Link
+              href="/bookings"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 text-xs font-semibold text-white"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FE181A] text-[11px] font-bold text-white">
+                {user.name.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="max-w-[90px] truncate">{user.name.split(" ")[0]}</span>
+            </Link>
+          )
+        ) : (
+          <Link
+            href="/login"
+            className="inline-flex min-h-[36px] items-center rounded-full bg-[#FE181A] px-3.5 py-1 text-xs font-bold text-white"
+          >
+            Log in
+          </Link>
+        )}
+      </div>
     </>
   );
 }

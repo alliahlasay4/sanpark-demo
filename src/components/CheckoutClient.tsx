@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  Clock,
   CreditCard,
   Lock,
   QrCode,
@@ -71,7 +72,9 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
   const [method, setMethod] = useState<"GCASH" | "MAYA" | "QRPH" | "CARD">("GCASH");
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(
-    cancelledFlag ? "Payment was cancelled before completion. You can try again below." : null,
+    cancelledFlag
+      ? "Payment was cancelled before completion. You can try again below."
+      : null,
   );
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {
     if (!booking.holdExpiresAt) return 600;
@@ -135,157 +138,168 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-900">
-              Test Mode Payment Gateway
-            </span>
-            <span className="text-sm font-semibold text-slate-500">
-              Ref: {booking.referenceCode}
-            </span>
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
+      <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xl">
+        {/* Matte-Black Top Header */}
+        <div className="bg-[#0B0B0D] px-6 py-5 text-white sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-200">
+                Test Mode Payment Gateway
+              </span>
+              <p className="mt-2 font-mono text-sm font-bold text-zinc-300">
+                Ref: {booking.referenceCode}
+              </p>
+            </div>
+            {!expired && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3.5 py-1.5 font-mono text-xs font-bold tabular-nums text-amber-300">
+                <Clock className="h-3.5 w-3.5" />
+                Held for {mins}:{String(secs).padStart(2, "0")}
+              </span>
+            )}
           </div>
-          {!expired && (
-            <span className="text-sm font-semibold text-teal-800">
-              Slot held for {mins}:{String(secs).padStart(2, "0")}
-            </span>
+
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-white">
+            Complete your parking payment
+          </h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            No real money is charged in Test Mode. Approving confirms your slot and activates your QR pass.
+          </p>
+        </div>
+
+        <div className="p-6 sm:p-8">
+          {/* Summary Box */}
+          <div className="space-y-2.5 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-zinc-500">Parking Lot</span>
+              <span className="text-right font-bold text-[#0B0B0D]">
+                {booking.establishment.name}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-zinc-500">Schedule</span>
+              <span className="text-right font-semibold text-[#0B0B0D]">
+                {formatTimeRange(booking.startTime, booking.endTime)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-zinc-500">Vehicle & Plate</span>
+              <span className="font-mono font-bold text-[#0B0B0D]">
+                {booking.vehicleType} · {booking.plateNumber}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-zinc-200 pt-2.5 text-lg font-extrabold text-[#0B0B0D]">
+              <span>Total Amount</span>
+              <span className="font-mono tabular-nums text-[#FE181A]">
+                {formatPeso(booking.totalAmount)}
+              </span>
+            </div>
+          </div>
+
+          {expired ? (
+            <div className="mt-6 rounded-2xl border border-rose-700/30 bg-rose-50 p-6 text-center">
+              <p className="font-display text-lg font-bold text-rose-900">
+                This 10-minute slot hold has expired.
+              </p>
+              <p className="mt-1 text-sm text-rose-800">
+                Please select your time slot again to check current availability.
+              </p>
+              <Link
+                href={`/parking/${booking.establishment.slug}`}
+                className="mt-4 inline-flex min-h-[46px] items-center rounded-full bg-[#FE181A] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#D91012]"
+              >
+                Return to {booking.establishment.name}
+              </Link>
+            </div>
+          ) : booking.payment?.provider === "PAYMONGO" &&
+            booking.payment.checkoutUrl?.startsWith("http") ? (
+            <div className="mt-6 space-y-4">
+              <a
+                href={booking.payment.checkoutUrl}
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] hover:bg-[#D91012]"
+              >
+                <Lock className="h-4 w-4" />
+                <span>
+                  Proceed to PayMongo Test Checkout ({formatPeso(booking.totalAmount)})
+                </span>
+              </a>
+            </div>
+          ) : (
+            <>
+              <div className="mt-6">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Select Test Payment Method
+                </h2>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {METHODS.map((m) => {
+                    const Icon = m.icon;
+                    const active = method === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMethod(m.id)}
+                        aria-pressed={active}
+                        className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 text-left transition ${
+                          active
+                            ? "border-[#FE181A] bg-[#FFF1F1]/60"
+                            : "border-zinc-200 bg-white hover:border-zinc-300"
+                        }`}
+                      >
+                        <Icon
+                          className={`mt-0.5 h-5 w-5 shrink-0 ${
+                            active ? "text-[#FE181A]" : "text-zinc-500"
+                          }`}
+                        />
+                        <div>
+                          <p className="text-sm font-bold text-[#0B0B0D]">
+                            {m.label}
+                          </p>
+                          <p className="text-xs text-zinc-500">{m.desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-700/40 bg-rose-50 p-3.5 text-sm font-medium text-rose-900"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => handleTestPayment("APPROVE")}
+                  className="inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012] disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-5 w-5" />
+                  <span>
+                    {processing
+                      ? "Confirming payment..."
+                      : `Pay ${formatPeso(booking.totalAmount)} (Test Mode)`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => handleTestPayment("FAIL")}
+                  className="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white px-5 py-3 text-sm font-bold text-[#0B0B0D] hover:bg-zinc-50 disabled:opacity-60"
+                >
+                  Simulate Decline
+                </button>
+              </div>
+            </>
           )}
         </div>
-
-        <h1 className="mt-5 text-2xl font-bold text-slate-900">
-          Complete your parking payment
-        </h1>
-        <p className="mt-1 text-base text-slate-600">
-          No real money is charged in Test Mode. Approving confirms your slot and generates your QR parking pass.
-        </p>
-
-        {/* Summary Box */}
-        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-sm">
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-600">Parking Lot</span>
-            <span className="font-semibold text-slate-900 text-right">
-              {booking.establishment.name}
-            </span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-600">Schedule</span>
-            <span className="font-semibold text-slate-900 text-right">
-              {formatTimeRange(booking.startTime, booking.endTime)}
-            </span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-slate-600">Vehicle & Plate</span>
-            <span className="font-semibold text-slate-900">
-              {booking.vehicleType} · {booking.plateNumber}
-            </span>
-          </div>
-          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-slate-900">
-            <span>Total Amount</span>
-            <span>{formatPeso(booking.totalAmount)}</span>
-          </div>
-        </div>
-
-        {expired ? (
-          <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-center">
-            <p className="font-bold text-rose-900">
-              This 10-minute slot hold has expired.
-            </p>
-            <p className="mt-1 text-sm text-rose-800">
-              Please select your time slot again to check current availability.
-            </p>
-            <Link
-              href={`/parking/${booking.establishment.slug}`}
-              className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-            >
-              Return to {booking.establishment.name}
-            </Link>
-          </div>
-        ) : booking.payment?.provider === "PAYMONGO" &&
-          booking.payment.checkoutUrl?.startsWith("http") ? (
-          <div className="mt-6 space-y-4">
-            <a
-              href={booking.payment.checkoutUrl}
-              className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-base font-semibold text-white hover:bg-teal-800"
-            >
-              <Lock className="h-4 w-4" />
-              <span>Proceed to PayMongo Test Checkout ({formatPeso(booking.totalAmount)})</span>
-            </a>
-          </div>
-        ) : (
-          <>
-            <div className="mt-6">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-                Select Test Payment Method
-              </h2>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {METHODS.map((m) => {
-                  const Icon = m.icon;
-                  const active = method === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMethod(m.id)}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition ${
-                        active
-                          ? "border-teal-700 bg-teal-50 ring-2 ring-teal-700/20"
-                          : "border-slate-200 bg-white hover:border-slate-300"
-                      }`}
-                    >
-                      <Icon
-                        className={`mt-0.5 h-5 w-5 shrink-0 ${
-                          active ? "text-teal-700" : "text-slate-500"
-                        }`}
-                      />
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">
-                          {m.label}
-                        </p>
-                        <p className="text-xs text-slate-500">{m.desc}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                disabled={processing}
-                onClick={() => handleTestPayment("APPROVE")}
-                className="inline-flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60"
-              >
-                <CheckCircle2 className="h-5 w-5" />
-                <span>
-                  {processing
-                    ? "Confirming payment..."
-                    : `Pay ${formatPeso(booking.totalAmount)} (Test Mode)`}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={processing}
-                onClick={() => handleTestPayment("FAIL")}
-                className="inline-flex min-h-[50px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                Simulate Failed Payment
-              </button>
-            </div>
-          </>
-        )}
       </div>
     </div>
   );

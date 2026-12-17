@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 300" fill="none">
+  <!-- Soft shadow -->
+  <ellipse cx="90" cy="152" rx="34" ry="118" fill="#000000" fill-opacity="0.55"/>
+  <!-- Front & Rear Tires -->
+  <rect x="77" y="22" width="26" height="58" rx="13" fill="#18181B" stroke="#3F3F46" stroke-width="1.5"/>
+  <rect x="74" y="218" width="32" height="62" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1.5"/>
+  <!-- Handlebars & Mirrors -->
+  <path d="M42 78C56 70 72 68 90 68C108 68 124 70 138 78" stroke="#E4E4E7" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="38" cy="70" r="6" fill="#27272A" stroke="#71717A" stroke-width="1.5"/>
+  <circle cx="142" cy="70" r="6" fill="#27272A" stroke="#71717A" stroke-width="1.5"/>
+  <!-- Fairing / Front Nose -->
+  <path d="M90 48C74 48 64 64 64 88L68 122H112L116 88C116 64 106 48 90 48Z" fill="#27272A" stroke="#52525B" stroke-width="1.5"/>
+  <!-- Windscreen -->
+  <path d="M74 60C80 52 100 52 106 60L102 82H78L74 60Z" fill="#09090B" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1"/>
+  <!-- Headlight glow -->
+  <path d="M80 48H100" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <!-- Red Tank / Fairing Accent -->
+  <path d="M66 106C66 96 76 92 90 92C104 92 114 96 114 106L110 148C108 156 100 160 90 160C80 160 72 156 70 148L66 106Z" fill="#FE181A"/>
+  <rect x="85" y="96" width="10" height="44" rx="5" fill="#0B0B0D"/>
+  <!-- Rider Seat & Tail -->
+  <path d="M70 156C70 148 110 148 110 156L106 232C104 242 98 248 90 248C82 248 76 242 74 232L70 156Z" fill="#18181B" stroke="#3F3F46" stroke-width="1.5"/>
+  <!-- Red LED Tail Light -->
+  <path d="M80 244H100" stroke="#FE181A" stroke-width="4" stroke-linecap="round"/>
+</svg>

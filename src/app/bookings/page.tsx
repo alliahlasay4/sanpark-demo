@@ -44,14 +44,14 @@ export default async function BookingsPage() {
   }));
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-          My Bookings
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] sm:text-3xl">
+          My Parking Passes
         </h1>
-        <p className="mt-1 text-base text-slate-600">
-          View your digital parking passes, receipts, and upcoming reservations.
+        <p className="mt-1 text-base text-zinc-600">
+          View your active timers, QR gate passes, receipts, and upcoming reservations.
         </p>
 
         <div className="mt-6">
