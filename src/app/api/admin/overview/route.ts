@@ -2,57 +2,62 @@ import { NextResponse } from "next/server";
 import { BookingStatus, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { expireStaleHolds, getOccupiedSlotCount } from "@/lib/availability";
+import {
+  getOccupiedSlotCounts,
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 
 export async function GET() {
   try {
     await requireAdmin();
-    await expireStaleHolds();
+    scheduleExpireStaleHolds();
 
     const now = new Date();
     const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
 
-    const [bookings, establishments, paidPayments] = await Promise.all([
-      prisma.booking.findMany({
-        include: {
-          user: { select: { id: true, name: true, email: true, phone: true } },
-          establishment: { select: { id: true, name: true, area: true } },
-          payment: true,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      }),
-      prisma.establishment.findMany({
-        orderBy: { name: "asc" },
-      }),
-      prisma.payment.findMany({
-        where: { status: PaymentStatus.PAID },
-        select: { amount: true },
-      }),
-    ]);
+    const [bookings, establishments, paidAggregate, occupiedMap] =
+      await Promise.all([
+        prisma.booking.findMany({
+          include: {
+            user: { select: { id: true, name: true, email: true, phone: true } },
+            establishment: { select: { id: true, name: true, area: true } },
+            payment: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        }),
+        prisma.establishment.findMany({
+          orderBy: { name: "asc" },
+        }),
+        prisma.payment.aggregate({
+          where: { status: PaymentStatus.PAID },
+          _sum: { amount: true },
+        }),
+        getOccupiedSlotCounts(now, oneHourLater),
+      ]);
 
-    const establishmentsWithOccupancy = await Promise.all(
-      establishments.map(async (lot) => {
-        const occupiedNow = await getOccupiedSlotCount(
-          lot.id,
-          now,
-          oneHourLater,
-        );
-        return {
-          ...lot,
-          occupiedNow,
-          availableNow: Math.max(0, lot.totalSlots - occupiedNow),
-        };
-      }),
-    );
+    const normalizedBookings = bookings.map((b) => ({
+      ...b,
+      status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+    }));
 
-    const confirmedCount = bookings.filter(
+    const establishmentsWithOccupancy = establishments.map((lot) => {
+      const occupiedNow = occupiedMap.get(lot.id) ?? 0;
+      return {
+        ...lot,
+        occupiedNow,
+        availableNow: Math.max(0, lot.totalSlots - occupiedNow),
+      };
+    });
+
+    const confirmedCount = normalizedBookings.filter(
       (b) => b.status === BookingStatus.CONFIRMED,
     ).length;
-    const checkedInCount = bookings.filter(
+    const checkedInCount = normalizedBookings.filter(
       (b) => b.status === BookingStatus.CHECKED_IN,
     ).length;
-    const totalRevenue = paidPayments.reduce((sum, p) => sum + p.amount, 0);
+    const totalRevenue = paidAggregate._sum.amount ?? 0;
     const totalCapacity = establishments
       .filter((l) => l.isActive)
       .reduce((sum, l) => sum + l.totalSlots, 0);
@@ -68,7 +73,7 @@ export async function GET() {
         totalCapacity,
         totalOccupied,
       },
-      bookings,
+      bookings: normalizedBookings,
       establishments: establishmentsWithOccupancy,
     });
   } catch (err) {

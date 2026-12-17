@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
-import { expireStaleHolds, getAvailableSlots } from "@/lib/availability";
+import {
+  getOccupiedSlotCounts,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { buildWindowFromInputs, getDefaultBookingWindow } from "@/lib/format";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -13,7 +16,7 @@ export default async function ExplorePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await expireStaleHolds();
+  scheduleExpireStaleHolds();
   const sp = await searchParams;
   const defaults = getDefaultBookingWindow();
 
@@ -33,10 +36,13 @@ export default async function ExplorePage({
     hoursVal,
   );
 
-  const allActiveLots = await prisma.establishment.findMany({
-    where: { isActive: true },
-    orderBy: { hourlyRate: "asc" },
-  });
+  const [allActiveLots, occupiedMap] = await Promise.all([
+    prisma.establishment.findMany({
+      where: { isActive: true },
+      orderBy: { hourlyRate: "asc" },
+    }),
+    getOccupiedSlotCounts(startTime, endTime),
+  ]);
 
   const areas = Array.from(new Set(allActiveLots.map((l) => l.area)));
 
@@ -54,12 +60,13 @@ export default async function ExplorePage({
     return true;
   });
 
-  const enriched = await Promise.all(
-    filteredLots.map(async (lot) => {
-      const availableSlots = await getAvailableSlots(lot, startTime, endTime);
-      return { ...lot, availableSlots };
-    }),
-  );
+  const enriched = filteredLots.map((lot) => ({
+    ...lot,
+    availableSlots: Math.max(
+      0,
+      lot.totalSlots - (occupiedMap.get(lot.id) ?? 0),
+    ),
+  }));
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">

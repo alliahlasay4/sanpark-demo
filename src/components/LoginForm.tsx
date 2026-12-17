@@ -51,7 +51,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       {/* Mobile Curved Dark Automotive Hero (< lg) */}
       <div className="relative h-56 w-full overflow-hidden bg-[#0B0B0D] lg:hidden">
         <img
-          src="/images/auth-hero.png"
+          src="/images/auth-hero.webp"
           alt="SanPark dark garage showcase"
           className="h-full w-full object-cover object-center opacity-85"
         />
@@ -69,7 +69,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       {/* Desktop 50% Left Dark Showcase (lg+) */}
       <div className="relative hidden overflow-hidden bg-[#0B0B0D] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
         <img
-          src="/images/auth-hero.png"
+          src="/images/auth-hero.webp"
           alt="SanPark dark garage showcase"
           className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
         />

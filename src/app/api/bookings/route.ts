@@ -7,6 +7,8 @@ import {
   expireStaleHolds,
   generateReferenceCode,
   getAvailableSlots,
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
 } from "@/lib/availability";
 
 const createBookingSchema = z.object({
@@ -24,7 +26,8 @@ const createBookingSchema = z.object({
 export async function GET() {
   try {
     const user = await requireUser();
-    await expireStaleHolds();
+    scheduleExpireStaleHolds();
+    const now = new Date();
 
     const bookings = await prisma.booking.findMany({
       where: { userId: user.id },
@@ -35,7 +38,12 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ bookings });
+    const normalizedBookings = bookings.map((b) => ({
+      ...b,
+      status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+    }));
+
+    return NextResponse.json({ bookings: normalizedBookings });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Please log in first." }, { status: 401 });

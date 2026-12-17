@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionClaims } from "@/lib/auth";
 import { NavbarClient } from "./NavbarClient";
 import { MobileBottomNav } from "./MobileBottomNav";
 
 export async function Navbar() {
-  const user = await getSessionUser();
+  const session = await getSessionClaims();
 
-  const serializedUser = user
+  const serializedUser = session
     ? {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+        id: session.userId,
+        name: session.name,
+        email: session.email,
+        role: session.role,
       }
     : null;
 

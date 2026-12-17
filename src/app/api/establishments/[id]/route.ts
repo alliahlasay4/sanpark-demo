@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { expireStaleHolds, getAvailableSlots } from "@/lib/availability";
+import {
+  getAvailableSlots,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { buildWindowFromInputs } from "@/lib/format";
 
 export async function GET(
@@ -8,7 +11,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await expireStaleHolds();
+    scheduleExpireStaleHolds();
     const { id } = await context.params;
     const { searchParams } = new URL(request.url);
     const dateStr = searchParams.get("date");

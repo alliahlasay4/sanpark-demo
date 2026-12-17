@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { expireStaleHolds, getAvailableSlots } from "@/lib/availability";
+import {
+  getAvailableSlots,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { buildWindowFromInputs, getDefaultBookingWindow } from "@/lib/format";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -27,9 +30,8 @@ export default async function ParkingDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await expireStaleHolds();
-  const { id } = await params;
-  const sp = await searchParams;
+  scheduleExpireStaleHolds();
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const defaults = getDefaultBookingWindow();
 
   const dateStr = typeof sp.date === "string" ? sp.date : defaults.dateStr;
@@ -40,9 +42,12 @@ export default async function ParkingDetailPage({
       : defaults.hours;
   const vehicleType = sp.vehicleType === "MOTORCYCLE" ? "MOTORCYCLE" : "CAR";
 
-  const lot = await prisma.establishment.findFirst({
-    where: { OR: [{ id }, { slug: id }] },
-  });
+  const [lot, user] = await Promise.all([
+    prisma.establishment.findFirst({
+      where: { OR: [{ id }, { slug: id }] },
+    }),
+    getSessionUser(),
+  ]);
 
   if (!lot) {
     notFound();
@@ -53,10 +58,7 @@ export default async function ParkingDetailPage({
     timeStr,
     hoursVal,
   );
-  const [availableSlots, user] = await Promise.all([
-    getAvailableSlots(lot, startTime, endTime),
-    getSessionUser(),
-  ]);
+  const availableSlots = await getAvailableSlots(lot, startTime, endTime);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">

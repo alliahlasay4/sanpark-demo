@@ -3,7 +3,10 @@ import QRCode from "qrcode";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { expireStaleHolds } from "@/lib/availability";
+import {
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 
 export async function GET(
   _request: Request,
@@ -11,7 +14,7 @@ export async function GET(
 ) {
   try {
     const user = await requireUser();
-    await expireStaleHolds();
+    scheduleExpireStaleHolds();
     const { id } = await context.params;
 
     const booking = await prisma.booking.findUnique({
@@ -33,16 +36,21 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
+    const normalizedBooking = {
+      ...booking,
+      status: resolveBookingStatus(booking.status, booking.holdExpiresAt),
+    };
+
     const qrDataUrl = await QRCode.toDataURL(
       JSON.stringify({
-        ref: booking.referenceCode,
-        plate: booking.plateNumber,
-        lot: booking.establishment.name,
+        ref: normalizedBooking.referenceCode,
+        plate: normalizedBooking.plateNumber,
+        lot: normalizedBooking.establishment.name,
       }),
       { width: 240, margin: 1 },
     );
 
-    return NextResponse.json({ booking, qrDataUrl });
+    return NextResponse.json({ booking: normalizedBooking, qrDataUrl });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Please log in first." }, { status: 401 });

@@ -2,7 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { BookingStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { expireStaleHolds } from "@/lib/availability";
+import {
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CheckoutClient } from "@/components/CheckoutClient";
@@ -21,9 +24,8 @@ export default async function CheckoutPage({
     redirect("/login");
   }
 
-  await expireStaleHolds();
-  const { bookingId } = await params;
-  const sp = await searchParams;
+  scheduleExpireStaleHolds();
+  const [{ bookingId }, sp] = await Promise.all([params, searchParams]);
   const cancelledFlag = sp.cancelled === "1";
 
   const booking = await prisma.booking.findUnique({
@@ -46,9 +48,14 @@ export default async function CheckoutPage({
     redirect("/bookings");
   }
 
+  const effectiveStatus = resolveBookingStatus(
+    booking.status,
+    booking.holdExpiresAt,
+  );
+
   if (
-    booking.status === BookingStatus.CONFIRMED ||
-    booking.status === BookingStatus.CHECKED_IN
+    effectiveStatus === BookingStatus.CONFIRMED ||
+    effectiveStatus === BookingStatus.CHECKED_IN
   ) {
     redirect(`/bookings/${booking.id}`);
   }
@@ -68,7 +75,7 @@ export default async function CheckoutPage({
             endTime: booking.endTime.toISOString(),
             hours: booking.hours,
             totalAmount: booking.totalAmount,
-            status: booking.status,
+            status: effectiveStatus,
             holdExpiresAt: booking.holdExpiresAt?.toISOString() ?? null,
             establishment: booking.establishment,
             payment: booking.payment,

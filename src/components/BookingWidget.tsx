@@ -254,7 +254,7 @@ export function BookingWidget({
                 }`}
               >
                 <img
-                  src="/images/vehicle-car.png"
+                  src="/images/vehicle-car.webp"
                   alt="Car"
                   className="h-10 w-12 shrink-0 object-contain"
                 />
@@ -282,7 +282,7 @@ export function BookingWidget({
                 }`}
               >
                 <img
-                  src="/images/vehicle-motorcycle.png"
+                  src="/images/vehicle-motorcycle.webp"
                   alt="Motorcycle"
                   className="h-10 w-12 shrink-0 object-contain"
                 />

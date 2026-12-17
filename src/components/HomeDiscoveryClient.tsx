@@ -272,7 +272,7 @@ export function HomeDiscoveryClient({
               </span>
             )}
             <img
-              src="/images/vehicle-car.png"
+              src="/images/vehicle-car.webp"
               alt="Car"
               className="h-20 w-28 object-contain transition-transform duration-200 group-hover:scale-105"
             />
@@ -297,7 +297,7 @@ export function HomeDiscoveryClient({
               </span>
             )}
             <img
-              src="/images/vehicle-motorcycle.png"
+              src="/images/vehicle-motorcycle.webp"
               alt="Motorcycle"
               className="h-20 w-28 object-contain transition-transform duration-200 group-hover:scale-105"
             />

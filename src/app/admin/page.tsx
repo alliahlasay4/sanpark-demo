@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { expireStaleHolds, getOccupiedSlotCount } from "@/lib/availability";
+import {
+  getOccupiedSlotCounts,
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
@@ -41,58 +45,60 @@ export default async function AdminPage() {
     );
   }
 
-  await expireStaleHolds();
+  scheduleExpireStaleHolds();
   const now = new Date();
   const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
 
-  const [bookings, establishments, paidPayments] = await Promise.all([
-    prisma.booking.findMany({
-      include: {
-        user: { select: { name: true, email: true } },
-        establishment: { select: { id: true, name: true, area: true } },
-        payment: { select: { status: true, method: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    }),
-    prisma.establishment.findMany({
-      orderBy: { name: "asc" },
-    }),
-    prisma.payment.findMany({
-      where: { status: PaymentStatus.PAID },
-      select: { amount: true },
-    }),
-  ]);
+  const [bookings, establishments, paidAggregate, occupiedMap] =
+    await Promise.all([
+      prisma.booking.findMany({
+        include: {
+          user: { select: { name: true, email: true } },
+          establishment: { select: { id: true, name: true, area: true } },
+          payment: { select: { status: true, method: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      prisma.establishment.findMany({
+        orderBy: { name: "asc" },
+      }),
+      prisma.payment.aggregate({
+        where: { status: PaymentStatus.PAID },
+        _sum: { amount: true },
+      }),
+      getOccupiedSlotCounts(now, oneHourLater),
+    ]);
 
-  const lotsWithOccupancy = await Promise.all(
-    establishments.map(async (lot) => {
-      const occupiedNow = await getOccupiedSlotCount(
-        lot.id,
-        now,
-        oneHourLater,
-      );
-      return {
-        id: lot.id,
-        name: lot.name,
-        area: lot.area,
-        hourlyRate: lot.hourlyRate,
-        motorcycleRate: lot.motorcycleRate,
-        totalSlots: lot.totalSlots,
-        occupiedNow,
-        availableNow: Math.max(0, lot.totalSlots - occupiedNow),
-        isActive: lot.isActive,
-        isCovered: lot.isCovered,
-      };
-    }),
-  );
+  const lotsWithOccupancy = establishments.map((lot) => {
+    const occupiedNow = occupiedMap.get(lot.id) ?? 0;
+    return {
+      id: lot.id,
+      name: lot.name,
+      area: lot.area,
+      hourlyRate: lot.hourlyRate,
+      motorcycleRate: lot.motorcycleRate,
+      totalSlots: lot.totalSlots,
+      occupiedNow,
+      availableNow: Math.max(0, lot.totalSlots - occupiedNow),
+      isActive: lot.isActive,
+      isCovered: lot.isCovered,
+    };
+  });
+
+  const normalizedBookings = bookings.map((b) => ({
+    ...b,
+    status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+  }));
 
   const metrics = {
-    confirmedCount: bookings.filter((b) => b.status === BookingStatus.CONFIRMED)
-      .length,
-    checkedInCount: bookings.filter(
+    confirmedCount: normalizedBookings.filter(
+      (b) => b.status === BookingStatus.CONFIRMED,
+    ).length,
+    checkedInCount: normalizedBookings.filter(
       (b) => b.status === BookingStatus.CHECKED_IN,
     ).length,
-    totalRevenue: paidPayments.reduce((sum, p) => sum + p.amount, 0),
+    totalRevenue: paidAggregate._sum.amount ?? 0,
     totalCapacity: establishments
       .filter((l) => l.isActive)
       .reduce((sum, l) => sum + l.totalSlots, 0),
@@ -101,7 +107,7 @@ export default async function AdminPage() {
       .reduce((sum, l) => sum + l.occupiedNow, 0),
   };
 
-  const serializedBookings = bookings.map((b) => ({
+  const serializedBookings = normalizedBookings.map((b) => ({
     id: b.id,
     referenceCode: b.referenceCode,
     plateNumber: b.plateNumber,

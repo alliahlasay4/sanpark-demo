@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { expireStaleHolds, getAvailableSlots } from "@/lib/availability";
+import {
+  getOccupiedSlotCounts,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { buildWindowFromInputs } from "@/lib/format";
 
 export async function GET(request: Request) {
   try {
-    await expireStaleHolds();
+    scheduleExpireStaleHolds();
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
@@ -32,15 +35,18 @@ export async function GET(request: Request) {
       endTime = win.endTime;
     }
 
-    const lots = await prisma.establishment.findMany({
-      where: {
-        isActive: true,
-        ...(area && area !== "All" ? { area } : {}),
-        ...(covered ? { isCovered: true } : {}),
-        ...(vehicleType === "MOTORCYCLE" ? { supportsMotorcycle: true } : {}),
-      },
-      orderBy: { hourlyRate: "asc" },
-    });
+    const [lots, occupiedMap] = await Promise.all([
+      prisma.establishment.findMany({
+        where: {
+          isActive: true,
+          ...(area && area !== "All" ? { area } : {}),
+          ...(covered ? { isCovered: true } : {}),
+          ...(vehicleType === "MOTORCYCLE" ? { supportsMotorcycle: true } : {}),
+        },
+        orderBy: { hourlyRate: "asc" },
+      }),
+      getOccupiedSlotCounts(startTime, endTime),
+    ]);
 
     const filtered = lots.filter((lot) => {
       if (!q) return true;
@@ -51,15 +57,13 @@ export async function GET(request: Request) {
       );
     });
 
-    const enriched = await Promise.all(
-      filtered.map(async (lot) => {
-        const availableSlots = await getAvailableSlots(lot, startTime, endTime);
-        return {
-          ...lot,
-          availableSlots,
-        };
-      }),
-    );
+    const enriched = filtered.map((lot) => ({
+      ...lot,
+      availableSlots: Math.max(
+        0,
+        lot.totalSlots - (occupiedMap.get(lot.id) ?? 0),
+      ),
+    }));
 
     enriched.sort((a, b) => {
       if (sort === "slots") {

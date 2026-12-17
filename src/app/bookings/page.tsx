@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { expireStaleHolds } from "@/lib/availability";
+import {
+  resolveBookingStatus,
+  scheduleExpireStaleHolds,
+} from "@/lib/availability";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BookingsListClient } from "@/components/BookingsListClient";
@@ -14,7 +17,8 @@ export default async function BookingsPage() {
     redirect("/login?next=/bookings");
   }
 
-  await expireStaleHolds();
+  scheduleExpireStaleHolds();
+  const now = new Date();
 
   const bookings = await prisma.booking.findMany({
     where: { userId: user.id },
@@ -38,7 +42,7 @@ export default async function BookingsPage() {
     endTime: b.endTime.toISOString(),
     hours: b.hours,
     totalAmount: b.totalAmount,
-    status: b.status,
+    status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
     establishment: b.establishment,
     payment: b.payment,
   }));

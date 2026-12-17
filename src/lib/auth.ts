@@ -1,3 +1,4 @@
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
@@ -86,12 +87,18 @@ export async function clearSessionCookie(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-export async function getSessionUser() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+export const getSessionClaims = cache(
+  async (): Promise<SessionPayload | null> => {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE)?.value;
+    if (!token) return null;
 
-  const session = await verifySessionToken(token);
+    return verifySessionToken(token);
+  },
+);
+
+export const getSessionUser = cache(async () => {
+  const session = await getSessionClaims();
   if (!session) return null;
 
   const user = await prisma.user.findUnique({
@@ -108,7 +115,7 @@ export async function getSessionUser() {
   });
 
   return user;
-}
+});
 
 export async function requireUser() {
   const user = await getSessionUser();
