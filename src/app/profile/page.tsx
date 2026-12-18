@@ -21,18 +21,30 @@ export default async function ProfilePage() {
       vehicleType: true,
       details: true,
       plateNumber: true,
+      orcrDocumentName: true,
       isDefault: true,
     },
   });
 
   // Backfill primary vehicle for accounts created before multi-vehicle support
   if (vehicles.length === 0 && (user.defaultPlateNumber || user.vehicleDetails)) {
+    const legacy = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        orcrDocumentName: true,
+        orcrDocumentMime: true,
+        orcrDocumentBytes: true,
+      },
+    });
     const created = await prisma.vehicle.create({
       data: {
         userId: user.id,
         vehicleType: user.defaultVehicleType,
         details: user.vehicleDetails ?? "Primary Vehicle",
         plateNumber: user.defaultPlateNumber ?? "UNSET",
+        orcrDocumentName: legacy?.orcrDocumentName ?? null,
+        orcrDocumentMime: legacy?.orcrDocumentMime ?? null,
+        orcrDocumentBytes: legacy?.orcrDocumentBytes ?? null,
         isDefault: true,
       },
       select: {
@@ -40,6 +52,7 @@ export default async function ProfilePage() {
         vehicleType: true,
         details: true,
         plateNumber: true,
+        orcrDocumentName: true,
         isDefault: true,
       },
     });
@@ -51,6 +64,7 @@ export default async function ProfilePage() {
     vehicleType: v.vehicleType,
     details: v.details,
     plateNumber: v.plateNumber,
+    orcrDocumentName: v.orcrDocumentName,
     isDefault: v.isDefault,
   }));
 

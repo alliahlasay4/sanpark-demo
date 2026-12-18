@@ -2,7 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { VehicleType } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
+import { validateUploadedDocument } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
+
+const VEHICLE_SELECT = {
+  id: true,
+  vehicleType: true,
+  details: true,
+  plateNumber: true,
+  orcrDocumentName: true,
+  isDefault: true,
+} as const;
 
 const createVehicleSchema = z.object({
   vehicleType: z.enum([VehicleType.CAR, VehicleType.MOTORCYCLE]),
@@ -27,6 +37,7 @@ export async function GET() {
     const vehicles = await prisma.vehicle.findMany({
       where: { userId: user.id },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+      select: VEHICLE_SELECT,
     });
 
     return NextResponse.json({ vehicles });
@@ -45,14 +56,35 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
-    const body = await request.json();
-    const parsed = createVehicleSchema.safeParse(body);
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.includes("multipart/form-data")) {
+      return NextResponse.json(
+        { error: "Please upload your vehicle's OR/CR document." },
+        { status: 400 },
+      );
+    }
+
+    const formData = await request.formData();
+    const parsed = createVehicleSchema.safeParse({
+      vehicleType: formData.get("vehicleType"),
+      details: formData.get("details"),
+      plateNumber: formData.get("plateNumber"),
+      setAsDefault: formData.get("setAsDefault") === "true",
+    });
 
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Invalid vehicle details." },
         { status: 400 },
       );
+    }
+
+    const orcrCheck = validateUploadedDocument(
+      formData.get("orcrDocument"),
+      "OR/CR document",
+    );
+    if (!orcrCheck.ok) {
+      return NextResponse.json({ error: orcrCheck.error }, { status: 400 });
     }
 
     const existingCount = await prisma.vehicle.count({
@@ -73,6 +105,7 @@ export async function POST(request: Request) {
     }
 
     const shouldBeDefault = existingCount === 0 || Boolean(parsed.data.setAsDefault);
+    const orcrBytes = new Uint8Array(await orcrCheck.file.arrayBuffer());
 
     const vehicle = await prisma.$transaction(async (tx) => {
       if (shouldBeDefault) {
@@ -96,8 +129,12 @@ export async function POST(request: Request) {
           vehicleType: parsed.data.vehicleType,
           details: parsed.data.details,
           plateNumber: parsed.data.plateNumber,
+          orcrDocumentName: orcrCheck.file.name,
+          orcrDocumentMime: orcrCheck.mime,
+          orcrDocumentBytes: orcrBytes,
           isDefault: shouldBeDefault,
         },
+        select: VEHICLE_SELECT,
       });
     });
 

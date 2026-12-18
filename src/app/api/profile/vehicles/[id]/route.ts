@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { validateUploadedDocument } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
 
+const VEHICLE_SELECT = {
+  id: true,
+  vehicleType: true,
+  details: true,
+  plateNumber: true,
+  orcrDocumentName: true,
+  isDefault: true,
+} as const;
+
 export async function PATCH(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -15,6 +25,29 @@ export async function PATCH(
       return NextResponse.json({ error: "Vehicle not found." }, { status: 404 });
     }
 
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const check = validateUploadedDocument(
+        formData.get("orcrDocument"),
+        "OR/CR document",
+      );
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      const bytes = new Uint8Array(await check.file.arrayBuffer());
+      const updated = await prisma.vehicle.update({
+        where: { id },
+        data: {
+          orcrDocumentName: check.file.name,
+          orcrDocumentMime: check.mime,
+          orcrDocumentBytes: bytes,
+        },
+        select: VEHICLE_SELECT,
+      });
+      return NextResponse.json({ vehicle: updated });
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       await tx.vehicle.updateMany({
         where: { userId: user.id, isDefault: true },
@@ -24,6 +57,7 @@ export async function PATCH(
       const nextDefault = await tx.vehicle.update({
         where: { id },
         data: { isDefault: true },
+        select: VEHICLE_SELECT,
       });
 
       await tx.user.update({

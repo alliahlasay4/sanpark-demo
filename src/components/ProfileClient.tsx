@@ -19,6 +19,7 @@ import {
   Trash2,
   Upload,
   User,
+  X,
 } from "lucide-react";
 import { getVehicleMakes, getVehicleModels } from "@/lib/vehicles";
 
@@ -27,6 +28,7 @@ export interface ProfileVehicle {
   vehicleType: "CAR" | "MOTORCYCLE";
   details: string;
   plateNumber: string;
+  orcrDocumentName: string | null;
   isDefault: boolean;
 }
 
@@ -55,9 +57,7 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
 
   // Driver credentials state
   const [licenseNumber, setLicenseNumber] = useState(user.licenseNumber ?? "");
-  const [orcrName, setOrcrName] = useState(user.orcrDocumentName);
   const [licenseDocName, setLicenseDocName] = useState(user.driversLicenseName);
-  const [orcrFile, setOrcrFile] = useState<File | null>(null);
   const [licenseFile, setLicenseFile] = useState<File | null>(null);
   const [savingCredentials, setSavingCredentials] = useState(false);
   const [credentialsMessage, setCredentialsMessage] = useState<string | null>(
@@ -72,11 +72,13 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
   const [vehicleModel, setVehicleModel] = useState("");
   const [customVehicleDetails, setCustomVehicleDetails] = useState("");
   const [plateNumber, setPlateNumber] = useState("");
+  const [vehicleOrcrFile, setVehicleOrcrFile] = useState<File | null>(null);
   const [setAsDefault, setSetAsDefault] = useState(false);
   const [addingVehicle, setAddingVehicle] = useState(false);
   const [busyVehicleId, setBusyVehicleId] = useState<string | null>(null);
   const [vehicleMessage, setVehicleMessage] = useState<string | null>(null);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
+  const [showAddVehicleForm, setShowAddVehicleForm] = useState(false);
 
   const availableMakes = useMemo(
     () => getVehicleMakes(vehicleType),
@@ -133,7 +135,6 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
     try {
       const formData = new FormData();
       formData.append("licenseNumber", licenseNumber.trim());
-      if (orcrFile) formData.append("orcrDocument", orcrFile);
       if (licenseFile) formData.append("driversLicense", licenseFile);
 
       const res = await fetch("/api/profile/credentials", {
@@ -147,9 +148,7 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
       }
 
       setLicenseNumber(data.licenseNumber ?? "");
-      setOrcrName(data.orcrDocumentName ?? null);
       setLicenseDocName(data.driversLicenseName ?? null);
-      setOrcrFile(null);
       setLicenseFile(null);
       setCredentialsMessage("Driver credentials updated.");
       router.refresh();
@@ -170,17 +169,23 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
       return;
     }
 
+    if (!vehicleOrcrFile) {
+      setVehicleError("Please upload the OR/CR document for this vehicle.");
+      return;
+    }
+
     setAddingVehicle(true);
     try {
+      const formData = new FormData();
+      formData.append("vehicleType", vehicleType);
+      formData.append("details", resolvedDetails);
+      formData.append("plateNumber", plateNumber.trim());
+      formData.append("setAsDefault", String(setAsDefault));
+      formData.append("orcrDocument", vehicleOrcrFile);
+
       const res = await fetch("/api/profile/vehicles", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          vehicleType,
-          details: resolvedDetails,
-          plateNumber: plateNumber.trim(),
-          setAsDefault,
-        }),
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -199,13 +204,45 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
       setVehicleModel("");
       setCustomVehicleDetails("");
       setPlateNumber("");
+      setVehicleOrcrFile(null);
       setSetAsDefault(false);
       setVehicleMessage(`Added ${added.details} (${added.plateNumber}).`);
+      setShowAddVehicleForm(false);
       router.refresh();
     } catch {
       setVehicleError("Network error while adding vehicle.");
     } finally {
       setAddingVehicle(false);
+    }
+  }
+
+  async function handleUploadVehicleOrcr(id: string, file: File) {
+    setVehicleError(null);
+    setVehicleMessage(null);
+    setBusyVehicleId(id);
+    try {
+      const formData = new FormData();
+      formData.append("orcrDocument", file);
+
+      const res = await fetch(`/api/profile/vehicles/${id}`, {
+        method: "PATCH",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVehicleError(data.error || "Could not upload OR/CR document.");
+        return;
+      }
+      const updated = data.vehicle as ProfileVehicle;
+      setVehicles((prev) =>
+        prev.map((v) => (v.id === id ? { ...v, orcrDocumentName: updated.orcrDocumentName } : v)),
+      );
+      setVehicleMessage(`Updated OR/CR for ${updated.details} (${updated.plateNumber}).`);
+      router.refresh();
+    } catch {
+      setVehicleError("Network error while uploading OR/CR document.");
+    } finally {
+      setBusyVehicleId(null);
     }
   }
 
@@ -269,7 +306,10 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
   }
 
   const hasCompleteCredentials = Boolean(
-    licenseNumber.trim() && orcrName && licenseDocName,
+    licenseNumber.trim() &&
+      licenseDocName &&
+      vehicles.length > 0 &&
+      vehicles.every((v) => Boolean(v.orcrDocumentName || user.orcrDocumentName)),
   );
 
   return (
@@ -391,7 +431,7 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
                   Driver Credentials
                 </h2>
                 <p className="text-xs text-zinc-500">
-                  LTO license number &amp; documents (JPG, PNG, WebP, PDF · 5 MB max)
+                  LTO license number &amp; document (JPG, PNG, WebP, PDF · 5 MB max)
                 </p>
               </div>
             </div>
@@ -416,50 +456,6 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
                   />
                 </div>
               </label>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                    OR/CR Document
-                  </span>
-                  {orcrName && (
-                    <a
-                      href={`/api/users/${user.id}/documents/orcr`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#D91012] hover:underline"
-                    >
-                      <span>View current</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#F5F5F7] px-3.5 py-2.5 text-xs transition hover:border-[#FE181A] hover:bg-white">
-                  <span className="flex min-w-0 items-center gap-2 font-semibold text-[#0B0B0D]">
-                    <FileText className="h-4 w-4 shrink-0 text-[#FE181A]" />
-                    <span className="truncate">
-                      {orcrFile
-                        ? orcrFile.name
-                        : orcrName
-                          ? orcrName
-                          : "Upload OR/CR document"}
-                    </span>
-                  </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 font-bold text-zinc-700 shadow-xs">
-                    <Upload className="h-3 w-3" />
-                    {orcrName ? "Replace" : "Upload"}
-                  </span>
-                  <input
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                    className="sr-only"
-                    onChange={(e) => {
-                      setOrcrFile(e.target.files?.[0] ?? null);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -582,6 +578,43 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
                       <p className="font-mono text-xs font-bold text-zinc-600">
                         {v.vehicleType} · {v.plateNumber}
                       </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                        {v.orcrDocumentName ? (
+                          <a
+                            href={`/api/users/${user.id}/documents/orcr?vehicleId=${v.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#D91012] hover:underline"
+                          >
+                            <FileText className="h-3 w-3" />
+                            <span className="max-w-[160px] truncate">
+                              OR/CR: {v.orcrDocumentName}
+                            </span>
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : (
+                          <span className="font-semibold text-amber-700">
+                            OR/CR not uploaded
+                          </span>
+                        )}
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2 py-0.5 font-semibold text-zinc-700 transition hover:border-[#FE181A] hover:text-[#D91012]">
+                          <Upload className="h-2.5 w-2.5" />
+                          <span>{v.orcrDocumentName ? "Replace" : "Upload OR/CR"}</span>
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                            className="sr-only"
+                            disabled={busyVehicleId === v.id}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleUploadVehicleOrcr(v.id, file);
+                              }
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
 
@@ -626,14 +659,42 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
               </div>
             )}
 
-            {/* Add Another Vehicle Form */}
-            <form
-              onSubmit={handleAddVehicle}
-              className="mt-6 space-y-4 border-t border-zinc-100 pt-5"
-            >
-              <p className="text-xs font-extrabold uppercase tracking-widest text-zinc-400">
-                Add Another Vehicle
-              </p>
+            {/* Add Another Vehicle Toggle / Form */}
+            {!showAddVehicleForm ? (
+              <div className="mt-5 border-t border-zinc-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVehicleError(null);
+                    setShowAddVehicleForm(true);
+                  }}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#F5F5F7]/70 px-4 py-2.5 text-sm font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:bg-[#FFF1F1]/40 hover:text-[#D91012]"
+                >
+                  <Plus className="h-4 w-4 text-[#FE181A]" />
+                  <span>Add Vehicle</span>
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleAddVehicle}
+                className="mt-6 space-y-4 border-t border-zinc-100 pt-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold uppercase tracking-widest text-zinc-400">
+                    Add Another Vehicle
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVehicleError(null);
+                      setShowAddVehicleForm(false);
+                    }}
+                    aria-label="Close add vehicle form"
+                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-500 transition hover:border-zinc-300 hover:text-[#0B0B0D]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -820,6 +881,35 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
                 </label>
               </div>
 
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  OR/CR Document (JPG, PNG, WebP, PDF · 5 MB max)
+                </span>
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#F5F5F7] px-3.5 py-2.5 text-xs transition hover:border-[#FE181A] hover:bg-white">
+                  <span className="flex min-w-0 items-center gap-2 font-semibold text-[#0B0B0D]">
+                    <FileText className="h-4 w-4 shrink-0 text-[#FE181A]" />
+                    <span className="truncate">
+                      {vehicleOrcrFile
+                        ? vehicleOrcrFile.name
+                        : "Upload OR/CR for this vehicle"}
+                    </span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 font-bold text-zinc-700 shadow-xs">
+                    <Upload className="h-3 w-3" />
+                    {vehicleOrcrFile ? "Change" : "Upload"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                    className="sr-only"
+                    onChange={(e) => {
+                      setVehicleOrcrFile(e.target.files?.[0] ?? null);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+
               <button
                 type="submit"
                 disabled={addingVehicle}
@@ -829,6 +919,7 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
                 <span>{addingVehicle ? "Adding vehicle..." : "Add Vehicle"}</span>
               </button>
             </form>
+            )}
           </section>
         </div>
       </div>

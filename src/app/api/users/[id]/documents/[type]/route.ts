@@ -8,12 +8,13 @@ function sanitizeFilename(name: string): string {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string; type: string }> },
 ) {
   try {
     const sessionUser = await requireUser();
     const { id, type } = await context.params;
+    const vehicleId = new URL(request.url).searchParams.get("vehicleId");
 
     if (sessionUser.id !== id && sessionUser.role !== Role.ADMIN) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
@@ -24,6 +25,29 @@ export async function GET(
         { error: "Invalid document type." },
         { status: 400 },
       );
+    }
+
+    if (type === "orcr") {
+      const vehicle = await prisma.vehicle.findFirst({
+        where: vehicleId ? { id: vehicleId, userId: id } : { userId: id, isDefault: true },
+        select: {
+          orcrDocumentName: true,
+          orcrDocumentMime: true,
+          orcrDocumentBytes: true,
+        },
+      });
+
+      if (vehicle?.orcrDocumentBytes && vehicle.orcrDocumentMime) {
+        const safeName = sanitizeFilename(vehicle.orcrDocumentName ?? "orcr-document");
+        return new NextResponse(Buffer.from(vehicle.orcrDocumentBytes), {
+          status: 200,
+          headers: {
+            "Content-Type": vehicle.orcrDocumentMime,
+            "Content-Disposition": `inline; filename="${safeName}"`,
+            "Cache-Control": "private, no-store",
+          },
+        });
+      }
     }
 
     const user = await prisma.user.findUnique({

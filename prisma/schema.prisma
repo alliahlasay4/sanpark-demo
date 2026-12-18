@@ -94,13 +94,16 @@ model WalletTransaction {
 }
 
 model Vehicle {
-  id          String      @id @default(cuid())
-  userId      String
-  vehicleType VehicleType @default(CAR)
-  details     String
-  plateNumber String
-  isDefault   Boolean     @default(false)
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(cuid())
+  userId            String
+  vehicleType       VehicleType @default(CAR)
+  details           String
+  plateNumber       String
+  orcrDocumentName  String?
+  orcrDocumentMime  String?
+  orcrDocumentBytes Bytes?
+  isDefault         Boolean     @default(false)
+  createdAt         DateTime    @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

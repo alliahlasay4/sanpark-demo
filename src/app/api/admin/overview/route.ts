@@ -30,6 +30,14 @@ export async function GET() {
                 licenseNumber: true,
                 orcrDocumentName: true,
                 driversLicenseName: true,
+                vehicles: {
+                  select: {
+                    id: true,
+                    plateNumber: true,
+                    orcrDocumentName: true,
+                    isDefault: true,
+                  },
+                },
               },
             },
             establishment: { select: { id: true, name: true, area: true } },
