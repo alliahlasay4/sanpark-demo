@@ -99,7 +99,7 @@ export function BookingPassClient({
       timerDisplay = "--:--:--";
       progress = 1;
     } else if (nowMs < startMs) {
-      timerLabel = "STARTS IN";
+      timerLabel = "ARRIVING IN";
       timerDisplay = formatCountdown(Math.max(0, Math.floor((startMs - nowMs) / 1000)));
       progress = 1;
     } else if (nowMs < endMs) {
@@ -332,11 +332,8 @@ export function BookingPassClient({
             <div className="flex justify-between">
               <span className="text-zinc-600">Payment Method</span>
               <span className="font-semibold text-[#0B0B0D]">
-                {booking.payment?.method ?? "Pending"} (
-                {booking.payment?.provider === "PAYMONGO"
-                  ? "PayMongo"
-                  : "Test Mode"}
-                )
+                {booking.payment?.method ?? "Pending"}
+                {booking.payment?.provider === "PAYMONGO" ? " (PayMongo)" : ""}
               </span>
             </div>
             {booking.payment?.paidAt && (

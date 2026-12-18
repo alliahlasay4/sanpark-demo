@@ -197,7 +197,7 @@ export function AdminDashboardClient({
         </div>
         <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Test Revenue
+            Total Revenue
           </p>
           <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#0B0B0D]">
             {formatPeso(metrics.totalRevenue)}

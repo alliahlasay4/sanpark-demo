@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Lock, LogIn, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, LogIn, Mail } from "lucide-react";
 
 export function LoginForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
@@ -175,43 +175,6 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
             </button>
           </form>
 
-          {/* Demo Accounts Card */}
-          <div className="mt-6 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#FE181A]" />
-              Quick Demo Accounts (One-Click)
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => {
-                  setEmail("driver@sanpark.ph");
-                  setPassword("Driver123!");
-                  submitCredentials("driver@sanpark.ph", "Driver123!");
-                }}
-                className="min-h-[44px] cursor-pointer rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:text-[#D91012]"
-              >
-                Demo Driver
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => {
-                  setEmail("admin@sanpark.ph");
-                  setPassword("Admin123!");
-                  submitCredentials("admin@sanpark.ph", "Admin123!");
-                }}
-                className="min-h-[44px] cursor-pointer rounded-xl border border-[#0B0B0D] bg-[#0B0B0D] px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-800"
-              >
-                Demo Admin
-              </button>
-            </div>
-            <p className="mt-2.5 font-mono text-[11px] text-zinc-500">
-              driver@sanpark.ph / Driver123! · admin@sanpark.ph / Admin123!
-            </p>
-          </div>
-
           <p className="mt-6 text-center text-sm text-zinc-600">
             Don&apos;t have an account yet?{" "}
             <Link
@@ -221,6 +184,35 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               Create an account
             </Link>
           </p>
+
+          <div className="mt-5 flex items-center justify-center gap-3 border-t border-zinc-100 pt-4 text-xs text-zinc-400">
+            <span>Quick access:</span>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setEmail("driver@sanpark.ph");
+                setPassword("Driver123!");
+                submitCredentials("driver@sanpark.ph", "Driver123!");
+              }}
+              className="cursor-pointer font-medium text-zinc-500 underline-offset-2 transition hover:text-zinc-800 hover:underline disabled:opacity-50"
+            >
+              Driver
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setEmail("admin@sanpark.ph");
+                setPassword("Admin123!");
+                submitCredentials("admin@sanpark.ph", "Admin123!");
+              }}
+              className="cursor-pointer font-medium text-zinc-500 underline-offset-2 transition hover:text-zinc-800 hover:underline disabled:opacity-50"
+            >
+              Admin
+            </button>
+          </div>
         </div>
       </div>
     </div>

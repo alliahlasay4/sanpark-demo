@@ -25,7 +25,7 @@ export function Footer() {
             My Bookings
           </Link>
           <Link href="/login" className="transition hover:text-[#FE181A]">
-            Sign In / Demo Accounts
+            Sign In
           </Link>
           <Link href="/admin" className="transition hover:text-[#FE181A]">
             Establishment Admin

@@ -18,6 +18,7 @@ import {
 } from "@/lib/availability";
 import {
   buildWindowFromInputs,
+  getCurrentManilaDateAndTime,
   getDefaultBookingWindow,
   getGoogleMapsDirectionsUrl,
 } from "@/lib/format";
@@ -38,9 +39,10 @@ export default async function ParkingDetailPage({
   scheduleExpireStaleHolds();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const defaults = getDefaultBookingWindow();
+  const nowManila = getCurrentManilaDateAndTime();
 
-  const dateStr = typeof sp.date === "string" ? sp.date : defaults.dateStr;
-  const timeStr = typeof sp.time === "string" ? sp.time : defaults.startHourStr;
+  const dateStr = typeof sp.date === "string" ? sp.date : nowManila.dateStr;
+  const timeStr = typeof sp.time === "string" ? sp.time : nowManila.timeStr;
   const hoursVal =
     typeof sp.hours === "string"
       ? Number(sp.hours) || defaults.hours

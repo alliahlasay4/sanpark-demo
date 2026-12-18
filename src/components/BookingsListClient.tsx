@@ -149,7 +149,9 @@ export function BookingsListClient({
                   <p className="text-xs font-medium text-zinc-500">
                     {b.hours} hr{b.hours > 1 ? "s" : ""} ·{" "}
                     {b.payment?.status === "PAID"
-                      ? `Paid (${b.payment.method ?? "TEST"})`
+                      ? b.payment.method
+                        ? `Paid (${b.payment.method})`
+                        : "Paid"
                       : "Payment pending"}
                   </p>
                 </div>

@@ -43,26 +43,26 @@ interface CheckoutClientProps {
 const METHODS = [
   {
     id: "GCASH" as const,
-    label: "GCash (Test Wallet)",
-    desc: "Simulated GCash sandbox approval",
+    label: "GCash",
+    desc: "Pay directly with your GCash wallet",
     icon: Smartphone,
   },
   {
     id: "MAYA" as const,
-    label: "Maya (Test Wallet)",
-    desc: "Simulated Maya e-wallet approval",
+    label: "Maya",
+    desc: "Pay with your Maya e-wallet",
     icon: Smartphone,
   },
   {
     id: "QRPH" as const,
-    label: "QR Ph (Test Scan)",
-    desc: "Simulated QR Ph bank transfer",
+    label: "QR Ph",
+    desc: "Scan to pay via any QR Ph bank or wallet",
     icon: QrCode,
   },
   {
     id: "CARD" as const,
-    label: "Debit / Credit Card (Test)",
-    desc: "Simulated Visa / Mastercard test card",
+    label: "Debit / Credit Card",
+    desc: "Visa, Mastercard, or JCB",
     icon: CreditCard,
   },
 ];
@@ -102,7 +102,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
   const secs = secondsLeft % 60;
   const expired = secondsLeft <= 0 || booking.status === "EXPIRED";
 
-  async function handleTestPayment(action: "APPROVE" | "FAIL") {
+  async function handlePayment(action: "APPROVE" | "FAIL") {
     setError(null);
     setProcessing(true);
     try {
@@ -127,7 +127,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
         router.refresh();
       } else {
         setError(
-          "Simulated payment declined. Choose a payment method and try again.",
+          "Payment declined. Choose a payment method and try again.",
         );
         setProcessing(false);
       }
@@ -143,14 +143,9 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
         {/* Matte-Black Top Header */}
         <div className="bg-[#0B0B0D] px-6 py-5 text-white sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-200">
-                Test Mode Payment Gateway
-              </span>
-              <p className="mt-2 font-mono text-sm font-bold text-zinc-300">
-                Ref: {booking.referenceCode}
-              </p>
-            </div>
+            <p className="font-mono text-sm font-bold text-zinc-300">
+              Ref: {booking.referenceCode}
+            </p>
             {!expired && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3.5 py-1.5 font-mono text-xs font-bold tabular-nums text-amber-300">
                 <Clock className="h-3.5 w-3.5" />
@@ -163,7 +158,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
             Complete your parking payment
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            No real money is charged in Test Mode. Approving confirms your slot and activates your QR pass.
+            Complete your payment to confirm your parking slot and activate your QR gate pass.
           </p>
         </div>
 
@@ -220,7 +215,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
               >
                 <Lock className="h-4 w-4" />
                 <span>
-                  Proceed to PayMongo Test Checkout ({formatPeso(booking.totalAmount)})
+                  Proceed to PayMongo Checkout ({formatPeso(booking.totalAmount)})
                 </span>
               </a>
             </div>
@@ -228,7 +223,7 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
             <>
               <div className="mt-6">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                  Select Test Payment Method
+                  Select Payment Method
                 </h2>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {METHODS.map((m) => {
@@ -277,24 +272,15 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
                 <button
                   type="button"
                   disabled={processing}
-                  onClick={() => handleTestPayment("APPROVE")}
+                  onClick={() => handlePayment("APPROVE")}
                   className="inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012] disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-5 w-5" />
                   <span>
                     {processing
                       ? "Confirming payment..."
-                      : `Pay ${formatPeso(booking.totalAmount)} (Test Mode)`}
+                      : `Pay ${formatPeso(booking.totalAmount)}`}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={processing}
-                  onClick={() => handleTestPayment("FAIL")}
-                  className="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white px-5 py-3 text-sm font-bold text-[#0B0B0D] hover:bg-zinc-50 disabled:opacity-60"
-                >
-                  Simulate Decline
                 </button>
               </div>
             </>

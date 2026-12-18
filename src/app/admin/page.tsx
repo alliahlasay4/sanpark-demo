@@ -30,7 +30,7 @@ export default async function AdminPage() {
               Admin access required
             </h1>
             <p className="mt-2 text-base text-zinc-600">
-              You are currently signed in as a driver ({user.email}). Log out and use the Demo Admin account to view the establishment dashboard.
+              You are currently signed in as a driver ({user.email}). Please sign in with an establishment administrator account to view this dashboard.
             </p>
             <Link
               href="/explore"

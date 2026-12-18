@@ -892,10 +892,10 @@ export function HomeDiscoveryClient({
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#FE181A]" />
               <div>
                 <h3 className="font-display text-lg font-bold text-white">
-                  Evaluating the driver or establishment admin flow?
+                  Ready to reserve your parking slot?
                 </h3>
                 <p className="mt-0.5 text-sm text-zinc-300 sm:text-base">
-                  Use the one-click Demo Driver or Demo Admin login to test reservations, payments, and gate check-in.
+                  Sign in or create a free SanPark account to manage bookings, view QR gate passes, and park faster.
                 </p>
               </div>
             </div>
@@ -903,7 +903,7 @@ export function HomeDiscoveryClient({
               href="/login"
               className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#FE181A] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(254,24,26,0.38)] transition hover:bg-[#D91012]"
             >
-              Open Demo Login
+              Sign In
             </Link>
           </div>
           </div>

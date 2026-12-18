@@ -43,6 +43,26 @@ export function formatTimeRange(
   return `${dateStr} · ${timeFmt.format(start)} – ${timeFmt.format(end)}`;
 }
 
+export function getCurrentManilaDateAndTime(): {
+  dateStr: string;
+  timeStr: string;
+} {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    dateStr: `${get("year")}-${get("month")}-${get("day")}`,
+    timeStr: `${get("hour")}:${get("minute")}`,
+  };
+}
+
 export function getDefaultBookingWindow(): {
   startTime: Date;
   endTime: Date;
@@ -85,7 +105,7 @@ export function buildWindowFromInputs(
   timeStr?: string | null,
   hoursInput?: number | string | null,
 ): { startTime: Date; endTime: Date; hours: number } {
-  const parsedHours = Math.min(12, Math.max(1, Number(hoursInput) || 2));
+  const parsedHours = Math.min(12.5, Math.max(1, Number(hoursInput) || 2));
 
   if (dateStr && timeStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && /^\d{2}:\d{2}$/.test(timeStr)) {
     const start = new Date(`${dateStr}T${timeStr}:00+08:00`);

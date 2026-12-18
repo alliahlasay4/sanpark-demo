@@ -90,7 +90,7 @@ model Booking {
   vehicleType       VehicleType   @default(CAR)
   startTime         DateTime
   endTime           DateTime
-  hours             Int
+  hours             Float
   hourlyRateApplied Int
   totalAmount       Int
   status            BookingStatus @default(PENDING)

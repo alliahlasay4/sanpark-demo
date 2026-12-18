@@ -45,7 +45,7 @@ export default async function CheckoutReturnPage({
             Payment is still pending
           </h1>
           <p className="mt-2 text-base text-zinc-600">
-            We have not received payment confirmation yet. You can return to checkout to complete your test payment.
+            We have not received payment confirmation yet. You can return to checkout to complete your payment.
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Link

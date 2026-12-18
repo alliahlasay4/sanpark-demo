@@ -11,7 +11,7 @@ import {
   Clock,
   Lock,
 } from "lucide-react";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, getCurrentManilaDateAndTime } from "@/lib/format";
 
 interface BookingWidgetProps {
   establishmentId: string;
@@ -92,9 +92,7 @@ export function BookingWidget({
     () => !next7Days.some((d) => d.dateStr === initialDate),
   );
   const [time, setTime] = useState(initialTime);
-  const [showCustomTime, setShowCustomTime] = useState(
-    () => !TIME_SLOTS.some((s) => s.value === initialTime),
-  );
+  const [showCustomTime, setShowCustomTime] = useState(true);
   const [hours, setHours] = useState(initialHours);
   const [vehicleType, setVehicleType] = useState<"CAR" | "MOTORCYCLE">(
     supportsMotorcycle ? initialVehicleType : "CAR",
@@ -108,7 +106,17 @@ export function BookingWidget({
   const [error, setError] = useState<string | null>(null);
 
   const activeRate = vehicleType === "MOTORCYCLE" ? motorcycleRate : hourlyRate;
-  const totalAmount = activeRate * hours;
+  const totalAmount = Math.round(activeRate * hours);
+  const baseHours = Math.floor(hours);
+  const hasHalfHour = hours % 1 === 0.5;
+
+  function handleSelectNow() {
+    const { dateStr, timeStr } = getCurrentManilaDateAndTime();
+    setDate(dateStr);
+    setShowOtherDate(false);
+    setTime(timeStr);
+    setShowCustomTime(!TIME_SLOTS.some((s) => s.value === timeStr));
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -365,18 +373,27 @@ export function BookingWidget({
 
         {/* Ref #3 Scrollable Time Pills */}
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
               <Clock className="h-3.5 w-3.5 text-[#FE181A]" />
-              Arrival Time
+              Arrival Time (ETA)
             </span>
-            <button
-              type="button"
-              onClick={() => setShowCustomTime((prev) => !prev)}
-              className="cursor-pointer text-xs font-bold text-[#D91012] hover:underline"
-            >
-              {showCustomTime ? "Use hourly pills" : "Custom time"}
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSelectNow}
+                className="cursor-pointer rounded-full border border-[#FE181A]/30 bg-[#FFF1F1] px-2.5 py-0.5 text-[11px] font-bold text-[#D91012] transition hover:bg-[#FE181A] hover:text-white"
+              >
+                Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCustomTime((prev) => !prev)}
+                className="cursor-pointer text-xs font-bold text-[#D91012] hover:underline"
+              >
+                {showCustomTime ? "Use hourly pills" : "Custom time"}
+              </button>
+            </div>
           </div>
 
           {showCustomTime ? (
@@ -413,17 +430,32 @@ export function BookingWidget({
 
         {/* Duration Chips */}
         <div>
-          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Duration
-          </span>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+              Duration
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setHours(hasHalfHour ? baseHours : baseHours + 0.5)
+              }
+              aria-pressed={hasHalfHour}
+              className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition ${hasHalfHour
+                ? "border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
+                : "border-zinc-200 bg-[#F5F5F7] text-zinc-700 hover:border-zinc-400"
+                }`}
+            >
+              +30m
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {DURATION_OPTIONS.map((h) => {
-              const selected = hours === h;
+              const selected = baseHours === h;
               return (
                 <button
                   key={h}
                   type="button"
-                  onClick={() => setHours(h)}
+                  onClick={() => setHours(hasHalfHour ? h + 0.5 : h)}
                   aria-pressed={selected}
                   className={`min-h-[38px] min-w-[46px] cursor-pointer rounded-full border px-3 font-mono text-xs font-bold tabular-nums transition ${selected
                     ? "border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"

@@ -20,7 +20,14 @@ const createBookingSchema = z.object({
     .max(16, "Plate number is too long."),
   vehicleType: z.nativeEnum(VehicleType).default(VehicleType.CAR),
   startTime: z.string().min(1),
-  hours: z.coerce.number().int().min(1).max(12),
+  hours: z.coerce
+    .number()
+    .min(1)
+    .max(12.5)
+    .refine(
+      (v) => Number.isInteger(v * 2),
+      "Duration must be in 30-minute increments.",
+    ),
 });
 
 export async function GET() {
@@ -123,7 +130,7 @@ export async function POST(request: Request) {
         parsed.data.vehicleType === VehicleType.MOTORCYCLE
           ? establishment.motorcycleRate
           : establishment.hourlyRate;
-      const totalAmount = hourlyRateApplied * parsed.data.hours;
+      const totalAmount = Math.round(hourlyRateApplied * parsed.data.hours);
       const referenceCode = await generateReferenceCode(tx);
       const holdExpiresAt = new Date(Date.now() + 20 * 60 * 1000);
 
