@@ -14,7 +14,15 @@ interface AdminBooking {
   endTime: string;
   totalAmount: number;
   status: string;
-  user: { name: string; email: string };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    vehicleDetails: string | null;
+    licenseNumber: string | null;
+    orcrDocumentName: string | null;
+    driversLicenseName: string | null;
+  };
   establishment: { id: string; name: string; area: string };
   payment: { status: string; method: string | null } | null;
 }
@@ -268,7 +276,39 @@ export function AdminDashboardClient({
                     </div>
                     <div className="font-mono text-xs text-zinc-500">
                       {b.vehicleType} · {b.plateNumber}
+                      {b.user.vehicleDetails ? ` · ${b.user.vehicleDetails}` : ""}
                     </div>
+                    {(b.user.licenseNumber ||
+                      b.user.orcrDocumentName ||
+                      b.user.driversLicenseName) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                        {b.user.licenseNumber && (
+                          <span className="font-mono font-semibold text-zinc-600">
+                            Lic: {b.user.licenseNumber}
+                          </span>
+                        )}
+                        {b.user.orcrDocumentName && (
+                          <a
+                            href={`/api/users/${b.user.id}/documents/orcr`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-[#D91012] hover:underline"
+                          >
+                            OR/CR
+                          </a>
+                        )}
+                        {b.user.driversLicenseName && (
+                          <a
+                            href={`/api/users/${b.user.id}/documents/license`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-[#D91012] hover:underline"
+                          >
+                            License
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="py-3.5 pr-4 font-medium text-zinc-700">
                     {b.establishment.name}

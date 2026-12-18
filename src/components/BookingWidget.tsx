@@ -30,6 +30,13 @@ interface BookingWidgetProps {
     id: string;
     name: string;
     defaultPlateNumber: string | null;
+    vehicles?: {
+      id: string;
+      vehicleType: "CAR" | "MOTORCYCLE";
+      details: string;
+      plateNumber: string;
+      isDefault: boolean;
+    }[];
   } | null;
 }
 
@@ -94,11 +101,27 @@ export function BookingWidget({
   const [time, setTime] = useState(initialTime);
   const [showCustomTime, setShowCustomTime] = useState(true);
   const [hours, setHours] = useState(initialHours);
+  const savedVehicles = user?.vehicles ?? [];
+  const defaultSavedVehicle =
+    savedVehicles.find(
+      (v) =>
+        v.isDefault && (supportsMotorcycle || v.vehicleType === "CAR"),
+    ) ??
+    savedVehicles.find(
+      (v) => supportsMotorcycle || v.vehicleType === "CAR",
+    ) ??
+    null;
+
   const [vehicleType, setVehicleType] = useState<"CAR" | "MOTORCYCLE">(
-    supportsMotorcycle ? initialVehicleType : "CAR",
+    supportsMotorcycle
+      ? (defaultSavedVehicle?.vehicleType ?? initialVehicleType)
+      : "CAR",
+  );
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
+    defaultSavedVehicle?.id ?? "",
   );
   const [plateNumber, setPlateNumber] = useState(
-    user?.defaultPlateNumber ?? "",
+    defaultSavedVehicle?.plateNumber ?? user?.defaultPlateNumber ?? "",
   );
   const [availableSlots, setAvailableSlots] = useState(initialAvailableSlots);
   const [checkingSlots, setCheckingSlots] = useState(false);
@@ -243,8 +266,8 @@ export function BookingWidget({
       </div>
 
       <form onSubmit={handleReserve} className="space-y-5 p-6">
-        {/* Visual Vehicle Cards */}
-        {supportsMotorcycle && (
+        {/* Visual Vehicle Cards (only shown when no saved vehicles exist, e.g. guests) */}
+        {supportsMotorcycle && savedVehicles.length === 0 && (
           <div>
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-500">
               Vehicle Type
@@ -469,6 +492,56 @@ export function BookingWidget({
           </div>
         </div>
 
+        {/* Saved Vehicle Selector (for logged-in drivers with saved vehicles) */}
+        {savedVehicles.length > 0 && (
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                <Car className="h-3.5 w-3.5 text-[#FE181A]" />
+                Saved Vehicle
+              </span>
+              <Link
+                href="/profile"
+                className="text-xs font-bold text-[#D91012] hover:underline"
+              >
+                Manage vehicles
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {savedVehicles.map((v) => {
+                const disabled =
+                  !supportsMotorcycle && v.vehicleType === "MOTORCYCLE";
+                const active = selectedVehicleId === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setSelectedVehicleId(v.id);
+                      setVehicleType(v.vehicleType);
+                      setPlateNumber(v.plateNumber);
+                    }}
+                    className={`cursor-pointer rounded-2xl border px-3 py-2 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                      active
+                        ? "border-[#FE181A] bg-[#FFF1F1]/70 text-[#0B0B0D] shadow-xs"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
+                    }`}
+                  >
+                    <span className="block font-bold">{v.details}</span>
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500">
+                      {v.plateNumber} ·{" "}
+                      {disabled
+                        ? "Cars only"
+                        : `${formatPeso(v.vehicleType === "MOTORCYCLE" ? motorcycleRate : hourlyRate)}/hr`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Plate Number */}
         <label className="flex flex-col gap-1.5">
           <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
@@ -478,7 +551,16 @@ export function BookingWidget({
           <input
             type="text"
             value={plateNumber}
-            onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              const next = e.target.value.toUpperCase();
+              setPlateNumber(next);
+              const matching = savedVehicles.find(
+                (v) => v.id === selectedVehicleId,
+              );
+              if (matching && matching.plateNumber !== next) {
+                setSelectedVehicleId("");
+              }
+            }}
             placeholder="e.g. NAA 4821"
             maxLength={16}
             required

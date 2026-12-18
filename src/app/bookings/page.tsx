@@ -24,7 +24,19 @@ export default async function BookingsPage() {
     where: { userId: user.id },
     include: {
       establishment: {
-        select: { id: true, slug: true, name: true, area: true, address: true },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          area: true,
+          address: true,
+          lat: true,
+          lng: true,
+          isCovered: true,
+          supportsMotorcycle: true,
+          hasCctv: true,
+          hasPwdAccess: true,
+        },
       },
       payment: {
         select: { status: true, method: true },
@@ -50,7 +62,7 @@ export default async function BookingsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] sm:text-3xl">
           My Parking Passes
         </h1>

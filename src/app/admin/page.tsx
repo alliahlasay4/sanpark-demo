@@ -53,7 +53,17 @@ export default async function AdminPage() {
     await Promise.all([
       prisma.booking.findMany({
         include: {
-          user: { select: { name: true, email: true } },
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              vehicleDetails: true,
+              licenseNumber: true,
+              orcrDocumentName: true,
+              driversLicenseName: true,
+            },
+          },
           establishment: { select: { id: true, name: true, area: true } },
           payment: { select: { status: true, method: true } },
         },

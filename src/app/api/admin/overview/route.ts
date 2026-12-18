@@ -20,7 +20,18 @@ export async function GET() {
       await Promise.all([
         prisma.booking.findMany({
           include: {
-            user: { select: { id: true, name: true, email: true, phone: true } },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+                vehicleDetails: true,
+                licenseNumber: true,
+                orcrDocumentName: true,
+                driversLicenseName: true,
+              },
+            },
             establishment: { select: { id: true, name: true, area: true } },
             payment: true,
           },

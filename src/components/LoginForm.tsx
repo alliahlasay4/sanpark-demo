@@ -32,7 +32,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       }
 
       const dest =
-        nextPath || (data.user?.role === "ADMIN" ? "/admin" : "/explore");
+        nextPath || (data.user?.role === "ADMIN" ? "/admin" : "/");
       router.push(dest);
       router.refresh();
     } catch {

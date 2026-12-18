@@ -2,20 +2,41 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { CalendarCheck, LogOut, MapPin, ShieldCheck, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarCheck, ChevronDown, Home, LogOut, MapPin, Settings, ShieldCheck, User, Wallet } from "lucide-react";
+import { formatPeso } from "@/lib/format";
 
 interface NavbarUser {
   id: string;
   name: string;
   email: string;
   role: "DRIVER" | "ADMIN";
+  walletBalance: number;
 }
 
 export function NavbarClient({ user }: { user: NavbarUser | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -40,6 +61,11 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
   return (
     <>
       <nav className="hidden md:flex items-center gap-1.5" aria-label="Main navigation">
+        <Link href="/" className={linkClass("/")}>
+          <Home className="h-4 w-4 text-[#FE181A]" />
+          <span>Home</span>
+        </Link>
+
         <Link href="/explore" className={linkClass("/explore")}>
           <MapPin className="h-4 w-4 text-[#FE181A]" />
           <span>Find Parking</span>
@@ -63,24 +89,76 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
       <div className="hidden md:flex items-center gap-2.5">
         {user ? (
           <>
-            <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-sm text-zinc-200">
-              <User className="h-4 w-4 text-[#FE181A]" />
-              <span className="font-semibold text-white">{user.name}</span>
-              {user.role === "ADMIN" && (
-                <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                  Admin
-                </span>
+            <Link
+              href="/wallet"
+              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:border-[#FE181A] hover:bg-white/14"
+              title="SanPark Wallet"
+            >
+              <Wallet className="h-3.5 w-3.5 text-[#FE181A]" />
+              <span>{formatPeso(user.walletBalance)}</span>
+            </Link>
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                className="flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-sm text-zinc-200 transition hover:border-white/35 hover:bg-white/14"
+              >
+                <User className="h-4 w-4 text-[#FE181A]" />
+                <span className="font-semibold text-white">{user.name}</span>
+                {user.role === "ADMIN" && (
+                  <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    Admin
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                    menuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-[#0B0B0D] shadow-xl"
+                >
+                  <Link
+                    href="/profile"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] transition hover:bg-[#F5F5F7]"
+                  >
+                    <User className="h-4 w-4 text-[#FE181A]" />
+                    <span>Profile &amp; Vehicles</span>
+                  </Link>
+                  <Link
+                    href="/settings"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] transition hover:bg-[#F5F5F7]"
+                  >
+                    <Settings className="h-4 w-4 text-[#FE181A]" />
+                    <span>Settings</span>
+                  </Link>
+                  <div className="my-1 border-t border-zinc-100" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleLogout();
+                    }}
+                    disabled={loggingOut}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-700 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>{loggingOut ? "Signing out..." : "Log out"}</span>
+                  </button>
+                </div>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-transparent px-4 py-1.5 text-sm font-semibold text-zinc-200 transition hover:border-white/40 hover:bg-white/8 hover:text-white disabled:opacity-60"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>{loggingOut ? "Signing out..." : "Log out"}</span>
-            </button>
           </>
         ) : (
           <>
@@ -113,7 +191,7 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
             </Link>
           ) : (
             <Link
-              href="/bookings"
+              href="/profile"
               className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 text-xs font-semibold text-white"
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FE181A] text-[11px] font-bold text-white">

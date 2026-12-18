@@ -8,11 +8,14 @@ import {
   Home,
   LogOut,
   Navigation,
+  Settings,
   ShieldCheck,
   Ticket,
   User,
+  Wallet,
   X,
 } from "lucide-react";
+import { formatPeso } from "@/lib/format";
 
 interface MobileBottomNavProps {
   user: {
@@ -20,6 +23,7 @@ interface MobileBottomNavProps {
     name: string;
     email: string;
     role: "DRIVER" | "ADMIN";
+    walletBalance: number;
   } | null;
 }
 
@@ -37,6 +41,9 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
   const isAccountActive =
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/wallet") ||
     pathname.startsWith("/admin");
 
   // Safari fallback for declarative closedby="any" light dismiss
@@ -207,6 +214,45 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
           </div>
 
           <div className="mt-4 flex flex-col gap-2.5">
+            <Link
+              href="/wallet"
+              onClick={() => dialogRef.current?.close()}
+              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+            >
+              <span className="flex items-center gap-3">
+                <Wallet className="h-5 w-5 text-[#FE181A]" />
+                <span>SanPark Wallet</span>
+              </span>
+              <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-[#0B0B0D]">
+                {formatPeso(user.walletBalance)}
+                <ChevronsRight className="h-5 w-5 text-zinc-400" />
+              </span>
+            </Link>
+
+            <Link
+              href="/profile"
+              onClick={() => dialogRef.current?.close()}
+              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+            >
+              <span className="flex items-center gap-3">
+                <User className="h-5 w-5 text-[#FE181A]" />
+                <span>Profile &amp; Vehicles</span>
+              </span>
+              <ChevronsRight className="h-5 w-5 text-zinc-400" />
+            </Link>
+
+            <Link
+              href="/settings"
+              onClick={() => dialogRef.current?.close()}
+              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+            >
+              <span className="flex items-center gap-3">
+                <Settings className="h-5 w-5 text-[#FE181A]" />
+                <span>Account Settings</span>
+              </span>
+              <ChevronsRight className="h-5 w-5 text-zinc-400" />
+            </Link>
+
             <Link
               href="/bookings"
               onClick={() => dialogRef.current?.close()}

@@ -66,6 +66,7 @@ export default async function CheckoutPage({
       <main className="flex-1">
         <CheckoutClient
           cancelledFlag={cancelledFlag}
+          walletBalance={user.walletBalance}
           booking={{
             id: booking.id,
             referenceCode: booking.referenceCode,

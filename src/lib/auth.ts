@@ -110,7 +110,24 @@ export const getSessionUser = cache(async () => {
       phone: true,
       role: true,
       defaultPlateNumber: true,
+      defaultVehicleType: true,
+      vehicleDetails: true,
+      licenseNumber: true,
+      orcrDocumentName: true,
+      driversLicenseName: true,
+      documentsSubmittedAt: true,
+      walletBalance: true,
       createdAt: true,
+      vehicles: {
+        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          vehicleType: true,
+          details: true,
+          plateNumber: true,
+          isDefault: true,
+        },
+      },
     },
   });
 

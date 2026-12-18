@@ -29,6 +29,7 @@ enum BookingStatus {
 enum PaymentProvider {
   PAYMONGO
   TEST_SIMULATOR
+  WALLET
 }
 
 enum PaymentMethod {
@@ -36,6 +37,7 @@ enum PaymentMethod {
   MAYA
   QRPH
   CARD
+  WALLET
 }
 
 enum PaymentStatus {
@@ -44,16 +46,64 @@ enum PaymentStatus {
   FAILED
 }
 
+enum WalletTransactionType {
+  TOP_UP
+  BOOKING_PAYMENT
+  REFUND
+}
+
 model User {
-  id                 String    @id @default(cuid())
-  name               String
-  email              String    @unique
-  phone              String?
-  passwordHash       String
-  role               Role      @default(DRIVER)
-  defaultPlateNumber String?
-  createdAt          DateTime  @default(now())
-  bookings           Booking[]
+  id                  String      @id @default(cuid())
+  name                String
+  email               String      @unique
+  phone               String?
+  passwordHash        String
+  role                Role        @default(DRIVER)
+  defaultPlateNumber  String?
+  defaultVehicleType  VehicleType @default(CAR)
+  vehicleDetails      String?
+  licenseNumber       String?
+  orcrDocumentName    String?
+  orcrDocumentMime    String?
+  orcrDocumentBytes   Bytes?
+  driversLicenseName  String?
+  driversLicenseMime  String?
+  driversLicenseBytes Bytes?
+  documentsSubmittedAt DateTime?
+  walletBalance        Int                   @default(0)
+  createdAt            DateTime              @default(now())
+  bookings             Booking[]
+  vehicles             Vehicle[]
+  walletTransactions   WalletTransaction[]
+}
+
+model WalletTransaction {
+  id            String                @id @default(cuid())
+  userId        String
+  type          WalletTransactionType
+  amount        Int
+  balanceAfter  Int
+  description   String
+  referenceCode String?
+  createdAt     DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Vehicle {
+  id          String      @id @default(cuid())
+  userId      String
+  vehicleType VehicleType @default(CAR)
+  details     String
+  plateNumber String
+  isDefault   Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Establishment {

@@ -195,6 +195,7 @@ export default async function ParkingDetailPage({
                         id: user.id,
                         name: user.name,
                         defaultPlateNumber: user.defaultPlateNumber,
+                        vehicles: user.vehicles,
                       }
                     : null
                 }

@@ -11,6 +11,7 @@ import {
   Lock,
   QrCode,
   Smartphone,
+  Wallet,
 } from "lucide-react";
 import { formatPeso, formatTimeRange } from "@/lib/format";
 
@@ -38,6 +39,7 @@ interface CheckoutClientProps {
     } | null;
   };
   cancelledFlag: boolean;
+  walletBalance: number;
 }
 
 const METHODS = [
@@ -67,9 +69,16 @@ const METHODS = [
   },
 ];
 
-export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) {
+export function CheckoutClient({
+  booking,
+  cancelledFlag,
+  walletBalance,
+}: CheckoutClientProps) {
   const router = useRouter();
-  const [method, setMethod] = useState<"GCASH" | "MAYA" | "QRPH" | "CARD">("GCASH");
+  const canPayWithWallet = walletBalance >= booking.totalAmount;
+  const [method, setMethod] = useState<
+    "WALLET" | "GCASH" | "MAYA" | "QRPH" | "CARD"
+  >(canPayWithWallet ? "WALLET" : "GCASH");
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(
     cancelledFlag
@@ -106,6 +115,23 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
     setError(null);
     setProcessing(true);
     try {
+      if (method === "WALLET") {
+        const walletRes = await fetch("/api/wallet/pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bookingId: booking.id }),
+        });
+        const walletData = await walletRes.json();
+        if (!walletRes.ok) {
+          setError(walletData.error || "Wallet payment could not be completed.");
+          setProcessing(false);
+          return;
+        }
+        router.push(`/bookings/${booking.id}?paid=1`);
+        router.refresh();
+        return;
+      }
+
       const res = await fetch("/api/payments/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -226,6 +252,55 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
                   Select Payment Method
                 </h2>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setMethod("WALLET")}
+                    aria-pressed={method === "WALLET"}
+                    className={`sm:col-span-2 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 p-3.5 text-left transition ${
+                      method === "WALLET"
+                        ? "border-[#FE181A] bg-[#FFF1F1]/60"
+                        : "border-zinc-200 bg-white hover:border-zinc-300"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Wallet
+                        className={`mt-0.5 h-5 w-5 shrink-0 ${
+                          method === "WALLET" ? "text-[#FE181A]" : "text-zinc-500"
+                        }`}
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-[#0B0B0D]">
+                            SanPark Wallet
+                          </p>
+                          <span className="rounded-full bg-[#0B0B0D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                            Instant
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-500">
+                          Available balance:{" "}
+                          <span className="font-mono font-bold text-[#0B0B0D]">
+                            {formatPeso(walletBalance)}
+                          </span>
+                          {!canPayWithWallet && (
+                            <span className="ml-1.5 text-rose-700">
+                              (Short {formatPeso(booking.totalAmount - walletBalance)})
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    {!canPayWithWallet && (
+                      <Link
+                        href="/wallet"
+                        onClick={(e) => e.stopPropagation()}
+                        className="shrink-0 rounded-full border border-[#FE181A] px-3 py-1 text-xs font-bold text-[#D91012] hover:bg-[#FE181A] hover:text-white"
+                      >
+                        Top up
+                      </Link>
+                    )}
+                  </button>
+
                   {METHODS.map((m) => {
                     const Icon = m.icon;
                     const active = method === m.id;
@@ -271,7 +346,9 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  disabled={processing}
+                  disabled={
+                    processing || (method === "WALLET" && !canPayWithWallet)
+                  }
                   onClick={() => handlePayment("APPROVE")}
                   className="inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 py-3 text-base font-bold text-white shadow-[0_6px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012] disabled:opacity-60"
                 >
@@ -279,7 +356,11 @@ export function CheckoutClient({ booking, cancelledFlag }: CheckoutClientProps) 
                   <span>
                     {processing
                       ? "Confirming payment..."
-                      : `Pay ${formatPeso(booking.totalAmount)}`}
+                      : method === "WALLET"
+                        ? canPayWithWallet
+                          ? `Pay ${formatPeso(booking.totalAmount)} with Wallet`
+                          : "Insufficient Wallet Balance"
+                        : `Pay ${formatPeso(booking.totalAmount)}`}
                   </span>
                 </button>
               </div>

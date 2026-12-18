@@ -16,6 +16,11 @@ import {
   Umbrella,
 } from "lucide-react";
 import { formatPeso, formatTimeRange } from "@/lib/format";
+import {
+  DriverActiveBookingsDashboard,
+  type DashboardBooking,
+  type LastBookedLot,
+} from "@/components/DriverActiveBookingsDashboard";
 
 export interface HomeLotItem {
   id: string;
@@ -55,11 +60,15 @@ interface HomeDiscoveryClientProps {
   defaultDate: string;
   defaultTime: string;
   defaultHours: number;
+  defaultVehicleType?: "CAR" | "MOTORCYCLE";
+  showVehicleToggle?: boolean;
   sessionUser: {
     name: string;
     role: "DRIVER" | "ADMIN";
   } | null;
   activeBooking: ActiveBookingPreview | null;
+  activeBookings: DashboardBooking[];
+  lastBookedLot: LastBookedLot | null;
 }
 
 function haversineKm(
@@ -84,8 +93,12 @@ export function HomeDiscoveryClient({
   defaultDate,
   defaultTime,
   defaultHours,
+  defaultVehicleType = "CAR",
+  showVehicleToggle = true,
   sessionUser,
   activeBooking,
+  activeBookings,
+  lastBookedLot,
 }: HomeDiscoveryClientProps) {
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -104,7 +117,9 @@ export function HomeDiscoveryClient({
   }, [lots]);
 
   const [query, setQuery] = useState("");
-  const [vehicleType, setVehicleType] = useState<"CAR" | "MOTORCYCLE">("CAR");
+  const [vehicleType, setVehicleType] = useState<"CAR" | "MOTORCYCLE">(
+    defaultVehicleType,
+  );
   const [quickFilter, setQuickFilter] = useState<"ALL" | "COVERED" | "MOST_OPEN">("ALL");
   const [userCoords, setUserCoords] = useState<{
     lat: number;
@@ -214,7 +229,7 @@ export function HomeDiscoveryClient({
           aria-hidden="true"
           className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#FE181A]/18 blur-3xl"
         />
-        <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-5 sm:px-6 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-12">
+        <div className="relative mx-auto max-w-7xl px-4 pb-7 pt-5 sm:px-6 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-12">
           <div className="lg:col-span-7">
             <div className="max-w-2xl">
               {isAdmin ? (
@@ -366,10 +381,10 @@ export function HomeDiscoveryClient({
               </div>
             </aside>
           ) : isDriver && activeBooking ? (
-            <aside className="hidden lg:block lg:col-span-5">
-              <div className="rounded-3xl bg-white p-6 text-[#0B0B0D] shadow-2xl ring-1 ring-white/15">
+            <aside className="mt-5 lg:col-span-5 lg:mt-0">
+              <div className="rounded-2xl bg-white p-4 text-[#0B0B0D] shadow-2xl ring-1 ring-white/15 sm:p-5 lg:rounded-3xl lg:p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 lg:text-xs">
                     {activeBooking.status === "PENDING"
                       ? "Pending Checkout"
                       : activeBooking.status === "CHECKED_IN"
@@ -377,7 +392,7 @@ export function HomeDiscoveryClient({
                         : "Upcoming Pass"}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold lg:py-1 ${
                       activeBooking.status === "PENDING"
                         ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
                         : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
@@ -387,29 +402,29 @@ export function HomeDiscoveryClient({
                   </span>
                 </div>
 
-                <h2 className="mt-3 truncate font-display text-xl font-extrabold text-[#0B0B0D]">
+                <h2 className="mt-2 truncate font-display text-base font-extrabold text-[#0B0B0D] lg:mt-3 lg:text-xl">
                   {activeBooking.establishmentName}
                 </h2>
-                <p className="mt-1 text-xs font-medium text-zinc-500">
+                <p className="mt-0.5 text-xs font-medium text-zinc-500 lg:mt-1">
                   {activeBooking.establishmentArea} · Plate{" "}
                   <span className="font-mono font-bold text-[#0B0B0D]">
                     {activeBooking.plateNumber}
                   </span>
                 </p>
-                <p className="mt-2 text-xs font-semibold text-zinc-700">
+                <p className="mt-1 text-xs font-semibold text-zinc-700 lg:mt-2">
                   {formatTimeRange(activeBooking.startTime, activeBooking.endTime)}
                 </p>
 
-                <div className="mt-5 flex items-center gap-2.5 border-t border-zinc-100 pt-4">
+                <div className="mt-3.5 flex items-center gap-2 border-t border-zinc-100 pt-3 lg:mt-5 lg:gap-2.5 lg:pt-4">
                   <Link
                     href={
                       activeBooking.status === "PENDING"
                         ? `/checkout/${activeBooking.id}`
                         : `/bookings/${activeBooking.id}`
                     }
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FE181A] px-4 text-sm font-bold text-white transition hover:bg-[#D91012]"
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FE181A] px-3.5 text-xs font-bold text-white transition hover:bg-[#D91012] lg:h-10 lg:px-4 lg:text-sm"
                   >
-                    <QrCode className="h-4 w-4" />
+                    <QrCode className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                     <span>
                       {activeBooking.status === "PENDING"
                         ? "Complete Payment"
@@ -418,7 +433,7 @@ export function HomeDiscoveryClient({
                   </Link>
                   <Link
                     href="/bookings"
-                    className="inline-flex h-10 items-center justify-center rounded-full border border-zinc-200 px-4 text-sm font-bold text-[#0B0B0D] transition hover:border-[#FE181A]"
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200 px-3.5 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] lg:h-10 lg:px-4 lg:text-sm"
                   >
                     All Passes
                   </Link>
@@ -514,39 +529,16 @@ export function HomeDiscoveryClient({
         </section>
       )}
 
-      {isDriver && activeBooking && (
-        <section className="mx-auto max-w-7xl px-4 pt-4 md:hidden">
-          <Link
-            href={
-              activeBooking.status === "PENDING"
-                ? `/checkout/${activeBooking.id}`
-                : `/bookings/${activeBooking.id}`
-            }
-            className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm"
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
-                {activeBooking.status === "PENDING"
-                  ? "Pending Checkout"
-                  : activeBooking.status === "CHECKED_IN"
-                    ? "Checked In"
-                    : "Upcoming Pass"}{" "}
-                · {activeBooking.referenceCode}
-              </p>
-              <p className="truncate text-sm font-bold text-[#0B0B0D]">
-                {activeBooking.establishmentName}
-              </p>
-            </div>
-            <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#FE181A] px-3.5 text-xs font-bold text-white">
-              <QrCode className="h-3.5 w-3.5" />
-              {activeBooking.status === "PENDING" ? "Pay" : "QR Pass"}
-            </span>
-          </Link>
-        </section>
+      {isDriver && (
+        <DriverActiveBookingsDashboard
+          activeBookings={activeBookings}
+          lastBookedLot={lastBookedLot}
+        />
       )}
 
       {/* Mobile-only Compact Vehicle Type Picker */}
-      <section className="mx-auto max-w-7xl px-4 pt-5 md:hidden">
+      {showVehicleToggle && (
+        <section className="mx-auto max-w-7xl px-4 pt-5 md:hidden">
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -607,6 +599,7 @@ export function HomeDiscoveryClient({
           </button>
         </div>
       </section>
+      )}
 
       {/* Featured / Nearby Parking Lots */}
       <section
@@ -626,11 +619,12 @@ export function HomeDiscoveryClient({
 
           <div className="flex items-center justify-between gap-3 md:justify-end">
             {/* Desktop Inline Segmented Vehicle Switcher */}
-            <div
-              role="group"
-              aria-label="Vehicle type"
-              className="hidden md:inline-flex items-center gap-1 rounded-2xl border border-zinc-200 bg-white p-1 shadow-sm"
-            >
+            {showVehicleToggle && (
+              <div
+                role="group"
+                aria-label="Vehicle type"
+                className="hidden md:inline-flex items-center gap-1 rounded-2xl border border-zinc-200 bg-white p-1 shadow-sm"
+              >
               <button
                 type="button"
                 onClick={() => setVehicleType("CAR")}
@@ -667,6 +661,7 @@ export function HomeDiscoveryClient({
                 <span>Motorcycle</span>
               </button>
             </div>
+            )}
 
             <div className="flex md:hidden items-center gap-1.5">
               <button
