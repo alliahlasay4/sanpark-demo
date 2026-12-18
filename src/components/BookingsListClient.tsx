@@ -140,53 +140,66 @@ export function BookingsListClient({
   const nowMs = Date.now();
   const todayManila = getManilaDateStr(new Date(nowMs));
 
-  const { activeCurrentList, upcomingPaidList, cancelledList, expiredList } =
-    useMemo(() => {
-      const activeCurrent: BookingSummaryItem[] = [];
-      const upcomingPaid: BookingSummaryItem[] = [];
-      const cancelled: BookingSummaryItem[] = [];
-      const expired: BookingSummaryItem[] = [];
+  const {
+    pendingList,
+    activeCurrentList,
+    upcomingPaidList,
+    cancelledList,
+    expiredList,
+  } = useMemo(() => {
+    const pending: BookingSummaryItem[] = [];
+    const activeCurrent: BookingSummaryItem[] = [];
+    const upcomingPaid: BookingSummaryItem[] = [];
+    const cancelled: BookingSummaryItem[] = [];
+    const expired: BookingSummaryItem[] = [];
 
-      for (const b of bookings) {
-        const startMs = new Date(b.startTime).getTime();
-        const endMs = b.endTime ? new Date(b.endTime).getTime() : Number.MAX_SAFE_INTEGER;
+    for (const b of bookings) {
+      const startMs = new Date(b.startTime).getTime();
+      const endMs = b.endTime
+        ? new Date(b.endTime).getTime()
+        : Number.MAX_SAFE_INTEGER;
 
-        if (b.status === "CANCELLED") {
-          cancelled.push(b);
-        } else if (b.status === "EXPIRED") {
-          expired.push(b);
-        } else if (
-          b.status === "CHECKED_IN" ||
-          b.status === "PENDING" ||
-          (b.status === "CONFIRMED" && startMs <= nowMs && endMs > nowMs)
-        ) {
-          activeCurrent.push(b);
-        } else if (b.status === "CONFIRMED" || b.status === "COMPLETED") {
-          upcomingPaid.push(b);
-        }
+      if (b.status === "CANCELLED") {
+        cancelled.push(b);
+      } else if (b.status === "EXPIRED") {
+        expired.push(b);
+      } else if (b.status === "PENDING") {
+        // Keep server order (createdAt desc) so the most recently created hold is first
+        pending.push(b);
+      } else if (
+        b.status === "CHECKED_IN" ||
+        (b.status === "CONFIRMED" &&
+          startMs <= nowMs &&
+          (b.isOpenTime || endMs > nowMs))
+      ) {
+        activeCurrent.push(b);
+      } else if (b.status === "CONFIRMED" || b.status === "COMPLETED") {
+        upcomingPaid.push(b);
       }
+    }
 
-      // Active / Current: checked-in / ongoing first, most recent start time first
-      activeCurrent.sort((a, b) => {
-        const aChecked = a.status === "CHECKED_IN" ? 0 : 1;
-        const bChecked = b.status === "CHECKED_IN" ? 0 : 1;
-        if (aChecked !== bChecked) return aChecked - bChecked;
-        return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
-      });
+    // Active / Current: checked-in / ongoing first, most recent start time first
+    activeCurrent.sort((a, b) => {
+      const aChecked = a.status === "CHECKED_IN" ? 0 : 1;
+      const bChecked = b.status === "CHECKED_IN" ? 0 : 1;
+      if (aChecked !== bChecked) return aChecked - bChecked;
+      return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
+    });
 
-      // Upcoming (already paid): soonest first
-      upcomingPaid.sort(
-        (a, b) =>
-          new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-      );
+    // Upcoming (already paid): soonest first
+    upcomingPaid.sort(
+      (a, b) =>
+        new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+    );
 
-      return {
-        activeCurrentList: activeCurrent,
-        upcomingPaidList: upcomingPaid,
-        cancelledList: cancelled,
-        expiredList: expired,
-      };
-    }, [bookings, nowMs]);
+    return {
+      pendingList: pending,
+      activeCurrentList: activeCurrent,
+      upcomingPaidList: upcomingPaid,
+      cancelledList: cancelled,
+      expiredList: expired,
+    };
+  }, [bookings, nowMs]);
 
   const applyFilters = (items: BookingSummaryItem[]) => {
     const q = searchQuery.trim().toLowerCase();
@@ -223,6 +236,7 @@ export function BookingsListClient({
     });
   };
 
+  const filteredPending = applyFilters(pendingList);
   const filteredCurrent = applyFilters(activeCurrentList);
   const filteredUpcoming = applyFilters(upcomingPaidList);
   const filteredCancelled = applyFilters(cancelledList);
@@ -247,7 +261,8 @@ export function BookingsListClient({
     {
       key: "active",
       label: "Active",
-      count: activeCurrentList.length + upcomingPaidList.length,
+      count:
+        pendingList.length + activeCurrentList.length + upcomingPaidList.length,
     },
     { key: "cancelled", label: "Cancelled", count: cancelledList.length },
     { key: "expired", label: "Expired", count: expiredList.length },
@@ -276,7 +291,7 @@ export function BookingsListClient({
     return (
       <article
         key={b.id}
-        className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-xs transition hover:border-zinc-300 ${isCheckedIn
+        className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-5 shadow-xs transition hover:border-zinc-300 sm:p-6 ${isCheckedIn
           ? "border-emerald-200 ring-1 ring-emerald-500/15"
           : isPending
             ? "border-amber-200 ring-1 ring-amber-500/15"
@@ -284,29 +299,34 @@ export function BookingsListClient({
           }`}
       >
         <div>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md bg-[#0B0B0D] px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-[#0B0B0D] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-white">
                   {b.referenceCode}
                 </span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${STATUS_STYLES[b.status] ??
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${STATUS_STYLES[b.status] ??
                     "border-zinc-200 bg-zinc-100 text-zinc-700"
                     }`}
                 >
                   {b.status.replace("_", " ")}
                 </span>
-                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                {b.isOpenTime && (
+                  <span className="rounded-full bg-[#0B0B0D] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    Open Time
+                  </span>
+                )}
+                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600">
                   {b.establishment.area}
                 </span>
               </div>
-              <h3 className="mt-2 truncate font-display text-base font-extrabold text-[#0B0B0D] sm:text-lg">
+              <h3 className="mt-3 truncate font-display text-base font-extrabold text-[#0B0B0D] sm:text-lg">
                 {b.establishment.name}
               </h3>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FE181A]" />
-                <span className="truncate">{b.establishment.address}</span>
+              <p className="mt-1 flex items-start gap-1.5 text-xs text-zinc-500">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FE181A]" />
+                <span>{b.establishment.address}</span>
               </p>
             </div>
 
@@ -314,8 +334,11 @@ export function BookingsListClient({
               <p className="font-mono text-lg font-extrabold tabular-nums text-[#0B0B0D] sm:text-xl">
                 {formatPeso(b.totalAmount)}
               </p>
-              <p className="text-[11px] font-medium text-zinc-500">
-                {safeHours} hr{safeHours > 1 ? "s" : ""} ·{" "}
+              <p className="mt-0.5 text-[11px] font-medium text-zinc-500">
+                {b.isOpenTime && b.status !== "COMPLETED"
+                  ? "1h deposit"
+                  : `${safeHours} hr${safeHours > 1 ? "s" : ""}`}{" "}
+                ·{" "}
                 {b.payment?.status === "PAID"
                   ? b.payment.method
                     ? b.payment.method
@@ -327,7 +350,7 @@ export function BookingsListClient({
 
           {/* Clickable Parking Lot Tags */}
           {tags.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               {tags.map((t) => {
                 const isSelected = selectedTag === t.key;
                 return (
@@ -336,7 +359,7 @@ export function BookingsListClient({
                     type="button"
                     onClick={() => setSelectedTag(isSelected ? null : t.key)}
                     aria-pressed={isSelected}
-                    className={`inline-flex cursor-pointer items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${isSelected
+                    className={`inline-flex cursor-pointer items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${isSelected
                       ? "border-[#FE181A] bg-[#FE181A] text-white"
                       : "border-zinc-200/90 bg-zinc-50 text-zinc-600 hover:border-zinc-400 hover:text-[#0B0B0D]"
                       }`}
@@ -350,10 +373,13 @@ export function BookingsListClient({
         </div>
 
         <div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-zinc-200 pt-2.5 text-xs text-zinc-700">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Calendar className="h-3.5 w-3.5 text-[#FE181A]" />
-              {formatTimeRange(b.startTime, b.endTime)}
+          <div className="mt-4 flex flex-col gap-2 border-t border-dashed border-zinc-200 pt-3.5 text-xs text-zinc-700 sm:flex-row sm:items-center sm:justify-between">
+            <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-[#FE181A]" />
+              {formatTimeRange(
+                b.startTime,
+                b.isOpenTime && b.status !== "COMPLETED" ? null : b.endTime,
+              )}
               {b.isOpenTime && b.status === "CHECKED_IN" && b.hourlyRateApplied ? (
                 <span className="ml-1 rounded-full bg-[#0B0B0D] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                   Est.{" "}
@@ -368,24 +394,24 @@ export function BookingsListClient({
                 </span>
               ) : null}
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase">
-              <Car className="h-3.5 w-3.5 text-[#FE181A]" />
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase">
+              <Car className="h-3.5 w-3.5 shrink-0 text-[#FE181A]" />
               {b.vehicleType} · {b.plateNumber}
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
             {b.status === "PENDING" ? (
               <Link
                 href={`/checkout/${b.id}`}
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-full bg-[#FE181A] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#D91012]"
+                className="inline-flex min-h-[42px] min-w-[165px] flex-1 items-center justify-center whitespace-nowrap rounded-full bg-[#FE181A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#D91012]"
               >
                 Complete Payment →
               </Link>
             ) : (
               <Link
                 href={`/bookings/${b.id}`}
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FE181A] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#D91012]"
+                className="inline-flex min-h-[42px] min-w-[140px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FE181A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#D91012]"
               >
                 <QrCode className="h-3.5 w-3.5" />
                 <span>View Pass</span>
@@ -399,7 +425,7 @@ export function BookingsListClient({
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A]"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A]"
             >
               <span>Directions</span>
               <ExternalLink className="h-3 w-3" />
@@ -410,7 +436,7 @@ export function BookingsListClient({
                 type="button"
                 disabled={cancellingId === b.id}
                 onClick={() => handleCancel(b.id)}
-                className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-60"
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-60"
               >
                 {cancellingId === b.id ? "Cancelling..." : "Cancel"}
               </button>
@@ -624,23 +650,39 @@ export function BookingsListClient({
 
       {/* Tab Content */}
       {tab === "active" &&
-        (filteredCurrent.length + filteredUpcoming.length === 0 ? (
+        (filteredPending.length +
+          filteredCurrent.length +
+          filteredUpcoming.length ===
+        0 ? (
           renderEmptyState("No active or upcoming passes")
         ) : (
           <div className="mt-5 space-y-6">
+            {filteredPending.length > 0 && (
+              <section>
+                {renderSectionHeader(
+                  "Pending Payment",
+                  "Complete payment before your hold expires",
+                  filteredPending.length,
+                )}
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {filteredPending.map(renderBookingCard)}
+                </div>
+              </section>
+            )}
+
             {/* Pill shortcuts under Active tab */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-zinc-200 bg-white p-1 shadow-xs">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-white p-1 shadow-xs sm:inline-flex sm:w-auto">
                 {(
                   [
                     {
                       key: "both",
-                      label: "All Active",
+                      label: "All",
                       count: filteredCurrent.length + filteredUpcoming.length,
                     },
                     {
                       key: "current",
-                      label: "Active / Current",
+                      label: "Current",
                       count: filteredCurrent.length,
                       dotClass: "bg-emerald-500",
                     },
@@ -659,7 +701,7 @@ export function BookingsListClient({
                       type="button"
                       onClick={() => setActiveScope(pill.key)}
                       aria-pressed={selected}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                      className={`inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         selected
                           ? "bg-[#0B0B0D] text-white shadow-xs"
                           : "text-zinc-600 hover:text-[#0B0B0D]"
@@ -668,7 +710,7 @@ export function BookingsListClient({
                       {"dotClass" in pill && (
                         <span
                           aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${pill.dotClass}`}
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${pill.dotClass}`}
                         />
                       )}
                       <span>{pill.label}</span>
@@ -700,7 +742,7 @@ export function BookingsListClient({
                     "Currently parked or ongoing right now",
                     filteredCurrent.length,
                   )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredCurrent.map(renderBookingCard)}
                 </div>
               </section>
@@ -714,7 +756,7 @@ export function BookingsListClient({
                     "Paid & reserved future slots",
                     filteredUpcoming.length,
                   )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredUpcoming.map(renderBookingCard)}
                 </div>
               </section>
@@ -731,7 +773,8 @@ export function BookingsListClient({
         ))}
 
       {tab === "all" &&
-        (filteredCurrent.length +
+        (filteredPending.length +
+          filteredCurrent.length +
           filteredUpcoming.length +
           filteredCancelled.length +
           filteredExpired.length ===
@@ -739,6 +782,19 @@ export function BookingsListClient({
           renderEmptyState("No matching parking passes")
         ) : (
           <div className="mt-6 space-y-8">
+            {filteredPending.length > 0 && (
+              <section>
+                {renderSectionHeader(
+                  "Pending Payment",
+                  "Complete payment before your hold expires",
+                  filteredPending.length,
+                )}
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {filteredPending.map(renderBookingCard)}
+                </div>
+              </section>
+            )}
+
             {filteredCurrent.length > 0 && (
               <section>
                 {renderSectionHeader(
@@ -746,7 +802,7 @@ export function BookingsListClient({
                   "Currently parked or ongoing right now",
                   filteredCurrent.length,
                 )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredCurrent.map(renderBookingCard)}
                 </div>
               </section>
@@ -759,7 +815,7 @@ export function BookingsListClient({
                   "Paid & reserved future slots",
                   filteredUpcoming.length,
                 )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredUpcoming.map(renderBookingCard)}
                 </div>
               </section>
@@ -772,7 +828,7 @@ export function BookingsListClient({
                   "Cancelled reservations",
                   filteredCancelled.length,
                 )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredCancelled.map(renderBookingCard)}
                 </div>
               </section>
@@ -785,7 +841,7 @@ export function BookingsListClient({
                   "Unpaid holds that timed out",
                   filteredExpired.length,
                 )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   {filteredExpired.map(renderBookingCard)}
                 </div>
               </section>
@@ -797,7 +853,7 @@ export function BookingsListClient({
         (filteredCancelled.length === 0 ? (
           renderEmptyState("No cancelled bookings")
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
             {filteredCancelled.map(renderBookingCard)}
           </div>
         ))}
@@ -806,7 +862,7 @@ export function BookingsListClient({
         (filteredExpired.length === 0 ? (
           renderEmptyState("No expired bookings")
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
             {filteredExpired.map(renderBookingCard)}
           </div>
         ))}
