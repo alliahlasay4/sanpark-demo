@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Plus, Search } from "lucide-react";
-import { formatPeso, formatTimeRange } from "@/lib/format";
+import { calculateOpenTimeBilling, formatPeso, formatTimeRange } from "@/lib/format";
 
 interface AdminBooking {
   id: string;
@@ -11,8 +11,14 @@ interface AdminBooking {
   plateNumber: string;
   vehicleType: string;
   startTime: string;
-  endTime: string;
+  endTime: string | null;
+  hours?: number;
+  isOpenTime?: boolean;
+  hourlyRateApplied?: number;
+  depositAmount?: number;
   totalAmount: number;
+  checkedOutAt?: string | null;
+  exitPaymentMethod?: string | null;
   status: string;
   user: {
     id: string;
@@ -62,6 +68,7 @@ export function AdminDashboardClient({
   const [lots, setLots] = useState<AdminLot[]>(initialLots);
   const [searchTerm, setSearchTerm] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [exitMethods, setExitMethods] = useState<Record<string, string>>({});
   const [showAddLot, setShowAddLot] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -108,6 +115,32 @@ export function AdminDashboardClient({
       if (res.ok) {
         setFeedback("Driver checked in.");
         await refreshOverview();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCheckOut(bookingId: string) {
+    setBusyId(bookingId);
+    setFeedback(null);
+    try {
+      const paymentMethod = exitMethods[bookingId] ?? "CASH";
+      const res = await fetch(`/api/admin/bookings/${bookingId}/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethod }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setFeedback(
+          data.balanceDue > 0
+            ? `Checked out. Exit balance ${formatPeso(data.balanceDue)} settled via ${paymentMethod}.`
+            : "Driver checked out and slot released.",
+        );
+        await refreshOverview();
+      } else {
+        setFeedback(data.error || "Could not check out booking.");
       }
     } finally {
       setBusyId(null);
@@ -318,6 +351,19 @@ export function AdminDashboardClient({
                   </td>
                   <td className="py-3.5 pr-4 font-mono font-bold tabular-nums text-[#0B0B0D]">
                     {formatPeso(b.totalAmount)}
+                    {b.isOpenTime && b.status === "CHECKED_IN" && b.hourlyRateApplied ? (
+                      <div className="text-[10px] font-sans font-semibold text-amber-700">
+                        Est. due:{" "}
+                        {formatPeso(
+                          calculateOpenTimeBilling(
+                            b.startTime,
+                            new Date(),
+                            b.hourlyRateApplied,
+                            b.depositAmount ?? b.hourlyRateApplied,
+                          ).balanceDue,
+                        )}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="py-3.5 pr-4">
                     <span
@@ -342,6 +388,37 @@ export function AdminDashboardClient({
                       >
                         Check In
                       </button>
+                    )}
+                    {b.status === "CHECKED_IN" && (
+                      <div className="inline-flex items-center gap-1.5">
+                        {b.isOpenTime && (
+                          <select
+                            aria-label="Exit settlement method"
+                            value={exitMethods[b.id] ?? "CASH"}
+                            onChange={(e) =>
+                              setExitMethods((prev) => ({
+                                ...prev,
+                                [b.id]: e.target.value,
+                              }))
+                            }
+                            className="min-h-[36px] rounded-full border border-zinc-300 bg-white px-2.5 text-xs font-semibold text-[#0B0B0D]"
+                          >
+                            <option value="CASH">Cash</option>
+                            <option value="WALLET">Wallet</option>
+                            <option value="GCASH">GCash</option>
+                            <option value="QRPH">QRPh</option>
+                            <option value="CARD">Card</option>
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busyId === b.id}
+                          onClick={() => handleCheckOut(b.id)}
+                          className="min-h-[36px] cursor-pointer rounded-full bg-[#0B0B0D] px-4 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+                        >
+                          Check Out
+                        </button>
+                      </div>
                     )}
                     {(b.status === "CONFIRMED" || b.status === "PENDING") && (
                       <button

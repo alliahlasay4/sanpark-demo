@@ -18,9 +18,9 @@ export interface DashboardBooking {
   referenceCode: string;
   plateNumber: string;
   vehicleType: "CAR" | "MOTORCYCLE";
-  status: "PENDING" | "CONFIRMED" | "CHECKED_IN" | "CANCELLED" | "EXPIRED";
+  status: "PENDING" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
   startTime: string;
-  endTime: string;
+  endTime: string | null;
   holdExpiresAt: string | null;
   establishmentName: string;
   establishmentArea: string;
@@ -75,13 +75,21 @@ function getLiveCountdown(booking: DashboardBooking, nowMs: number | null): {
   }
 
   const startMs = new Date(booking.startTime).getTime();
-  const endMs = new Date(booking.endTime).getTime();
+  const endMs = booking.endTime ? new Date(booking.endTime).getTime() : null;
 
   if (nowMs < startMs) {
     return {
       label: "Arriving in",
       value: formatCountdown(Math.max(0, Math.floor((startMs - nowMs) / 1000))),
       tone: "neutral",
+    };
+  }
+
+  if (endMs === null) {
+    return {
+      label: "Elapsed (Open Time)",
+      value: formatCountdown(Math.max(0, Math.floor((nowMs - startMs) / 1000))),
+      tone: "emerald",
     };
   }
 

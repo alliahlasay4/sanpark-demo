@@ -50,7 +50,15 @@ export async function GET() {
 
     const normalizedBookings = bookings.map((b) => ({
       ...b,
-      status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+      endTime: b.endTime ? b.endTime.toISOString() : null,
+      checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
+      status: resolveBookingStatus(
+        b.status,
+        b.holdExpiresAt,
+        now,
+        b.isOpenTime,
+        b.startTime,
+      ),
     }));
 
     const establishmentsWithOccupancy = establishments.map((lot) => {

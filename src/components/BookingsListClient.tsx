@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  calculateOpenTimeBilling,
   formatPeso,
   formatTimeRange,
   getGoogleMapsDirectionsUrl,
@@ -35,8 +36,11 @@ export interface BookingSummaryItem {
   plateNumber: string;
   vehicleType: string;
   startTime: string;
-  endTime: string;
+  endTime: string | null;
   hours: number;
+  isOpenTime?: boolean;
+  hourlyRateApplied?: number;
+  depositAmount?: number;
   totalAmount: number;
   status: string;
   establishment: {
@@ -61,6 +65,7 @@ export interface BookingSummaryItem {
 const STATUS_STYLES: Record<string, string> = {
   CONFIRMED: "bg-emerald-50 text-emerald-700 border-emerald-200",
   CHECKED_IN: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  COMPLETED: "bg-zinc-100 text-zinc-700 border-zinc-300",
   PENDING: "bg-amber-50 text-amber-800 border-amber-200",
   CANCELLED: "bg-zinc-100 text-zinc-600 border-zinc-200",
   EXPIRED: "bg-zinc-200 text-zinc-700 border-zinc-300",
@@ -73,6 +78,9 @@ type VehicleFilterKey = "ALL" | "CAR" | "MOTORCYCLE";
 function getSafeHours(b: BookingSummaryItem): number {
   if (Number.isFinite(b.hours) && b.hours >= 0.5) {
     return b.hours;
+  }
+  if (!b.endTime) {
+    return 1;
   }
   const diffMs =
     new Date(b.endTime).getTime() - new Date(b.startTime).getTime();
@@ -141,7 +149,7 @@ export function BookingsListClient({
 
       for (const b of bookings) {
         const startMs = new Date(b.startTime).getTime();
-        const endMs = new Date(b.endTime).getTime();
+        const endMs = b.endTime ? new Date(b.endTime).getTime() : Number.MAX_SAFE_INTEGER;
 
         if (b.status === "CANCELLED") {
           cancelled.push(b);
@@ -153,7 +161,7 @@ export function BookingsListClient({
           (b.status === "CONFIRMED" && startMs <= nowMs && endMs > nowMs)
         ) {
           activeCurrent.push(b);
-        } else if (b.status === "CONFIRMED") {
+        } else if (b.status === "CONFIRMED" || b.status === "COMPLETED") {
           upcomingPaid.push(b);
         }
       }
@@ -346,6 +354,19 @@ export function BookingsListClient({
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Calendar className="h-3.5 w-3.5 text-[#FE181A]" />
               {formatTimeRange(b.startTime, b.endTime)}
+              {b.isOpenTime && b.status === "CHECKED_IN" && b.hourlyRateApplied ? (
+                <span className="ml-1 rounded-full bg-[#0B0B0D] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                  Est.{" "}
+                  {formatPeso(
+                    calculateOpenTimeBilling(
+                      b.startTime,
+                      new Date(nowMs),
+                      b.hourlyRateApplied,
+                      b.depositAmount ?? b.hourlyRateApplied,
+                    ).totalAmount,
+                  )}
+                </span>
+              ) : null}
             </span>
             <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase">
               <Car className="h-3.5 w-3.5 text-[#FE181A]" />

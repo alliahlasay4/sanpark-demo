@@ -63,10 +63,16 @@ export default async function BookingPassPage({
             plateNumber: booking.plateNumber,
             vehicleType: booking.vehicleType,
             startTime: booking.startTime.toISOString(),
-            endTime: booking.endTime.toISOString(),
+            endTime: booking.endTime ? booking.endTime.toISOString() : null,
             hours: booking.hours,
+            isOpenTime: booking.isOpenTime,
             hourlyRateApplied: booking.hourlyRateApplied,
+            depositAmount: booking.depositAmount,
             totalAmount: booking.totalAmount,
+            checkedOutAt: booking.checkedOutAt
+              ? booking.checkedOutAt.toISOString()
+              : null,
+            exitPaymentMethod: booking.exitPaymentMethod,
             status: booking.status,
             establishment: {
               name: booking.establishment.name,

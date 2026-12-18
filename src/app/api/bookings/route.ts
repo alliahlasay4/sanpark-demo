@@ -20,6 +20,7 @@ const createBookingSchema = z.object({
     .max(16, "Plate number is too long."),
   vehicleType: z.nativeEnum(VehicleType).default(VehicleType.CAR),
   startTime: z.string().min(1),
+  isOpenTime: z.boolean().default(false),
   hours: z.coerce
     .number()
     .min(1)
@@ -27,7 +28,8 @@ const createBookingSchema = z.object({
     .refine(
       (v) => Number.isInteger(v * 2),
       "Duration must be in 30-minute increments.",
-    ),
+    )
+    .default(1),
 });
 
 export async function GET() {
@@ -47,7 +49,13 @@ export async function GET() {
 
     const normalizedBookings = bookings.map((b) => ({
       ...b,
-      status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+      status: resolveBookingStatus(
+        b.status,
+        b.holdExpiresAt,
+        now,
+        b.isOpenTime,
+        b.startTime,
+      ),
     }));
 
     return NextResponse.json({ bookings: normalizedBookings });
@@ -92,9 +100,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const endTime = new Date(
-      startTime.getTime() + parsed.data.hours * 60 * 60 * 1000,
-    );
+    const isOpenTime = parsed.data.isOpenTime;
+    const effectiveHours = isOpenTime ? 1 : parsed.data.hours;
+
+    if (isOpenTime && startTime.getTime() > Date.now() + 90 * 60 * 1000) {
+      return NextResponse.json(
+        { error: "Open Time is only available for immediate / same-day arrivals." },
+        { status: 400 },
+      );
+    }
+
+    const endTime = isOpenTime
+      ? null
+      : new Date(startTime.getTime() + effectiveHours * 60 * 60 * 1000);
+    const availabilityEndTime =
+      endTime ?? new Date(startTime.getTime() + 60 * 60 * 1000);
     const normalizedPlate = parsed.data.plateNumber.toUpperCase();
 
     const booking = await prisma.$transaction(async (tx) => {
@@ -118,7 +138,7 @@ export async function POST(request: Request) {
       const available = await getAvailableSlots(
         establishment,
         startTime,
-        endTime,
+        availabilityEndTime,
         tx,
       );
 
@@ -130,7 +150,8 @@ export async function POST(request: Request) {
         parsed.data.vehicleType === VehicleType.MOTORCYCLE
           ? establishment.motorcycleRate
           : establishment.hourlyRate;
-      const totalAmount = Math.round(hourlyRateApplied * parsed.data.hours);
+      const totalAmount = Math.round(hourlyRateApplied * effectiveHours);
+      const depositAmount = isOpenTime ? hourlyRateApplied : 0;
       const referenceCode = await generateReferenceCode(tx);
       const holdExpiresAt = new Date(Date.now() + 20 * 60 * 1000);
 
@@ -149,8 +170,10 @@ export async function POST(request: Request) {
           vehicleType: parsed.data.vehicleType,
           startTime,
           endTime,
-          hours: parsed.data.hours,
+          hours: effectiveHours,
+          isOpenTime,
           hourlyRateApplied,
+          depositAmount,
           totalAmount,
           status: BookingStatus.PENDING,
           holdExpiresAt,

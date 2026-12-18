@@ -189,6 +189,8 @@ export default async function ParkingDetailPage({
                 initialTime={timeStr}
                 initialHours={hours}
                 initialVehicleType={vehicleType}
+                openTime={lot.openTime}
+                closeTime={lot.closeTime}
                 user={
                   user
                     ? {

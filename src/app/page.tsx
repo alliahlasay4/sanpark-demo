@@ -37,13 +37,22 @@ export default async function HomePage() {
     const rawActive = await prisma.booking.findMany({
       where: {
         userId: session.id,
-        endTime: { gt: now },
-        OR: [
-          { status: BookingStatus.CHECKED_IN },
-          { status: BookingStatus.CONFIRMED },
+        AND: [
           {
-            status: BookingStatus.PENDING,
-            holdExpiresAt: { gt: now },
+            OR: [
+              { endTime: { gt: now } },
+              { endTime: null },
+            ],
+          },
+          {
+            OR: [
+              { status: BookingStatus.CHECKED_IN },
+              { status: BookingStatus.CONFIRMED },
+              {
+                status: BookingStatus.PENDING,
+                holdExpiresAt: { gt: now },
+              },
+            ],
           },
         ],
       },
@@ -71,7 +80,10 @@ export default async function HomePage() {
         );
       }
       if (a.status === BookingStatus.CHECKED_IN && b.status === BookingStatus.CHECKED_IN) {
-        return a.endTime.getTime() - b.endTime.getTime();
+        return (
+          (a.endTime?.getTime() ?? Number.MAX_SAFE_INTEGER) -
+          (b.endTime?.getTime() ?? Number.MAX_SAFE_INTEGER)
+        );
       }
       return a.startTime.getTime() - b.startTime.getTime();
     });
@@ -83,7 +95,7 @@ export default async function HomePage() {
       vehicleType: b.vehicleType,
       status: b.status,
       startTime: b.startTime.toISOString(),
-      endTime: b.endTime.toISOString(),
+      endTime: b.endTime ? b.endTime.toISOString() : null,
       holdExpiresAt: b.holdExpiresAt ? b.holdExpiresAt.toISOString() : null,
       establishmentName: b.establishment.name,
       establishmentArea: b.establishment.area,

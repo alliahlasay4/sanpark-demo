@@ -47,9 +47,9 @@ export interface ActiveBookingPreview {
   id: string;
   referenceCode: string;
   plateNumber: string;
-  status: "PENDING" | "CONFIRMED" | "CHECKED_IN" | "CANCELLED" | "EXPIRED";
+  status: "PENDING" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
   startTime: string;
-  endTime: string;
+  endTime: string | null;
   establishmentName: string;
   establishmentArea: string;
 }
@@ -168,8 +168,8 @@ export function HomeDiscoveryClient({
     const highlightedLot = userCoords
       ? vehicleEligibleLots[0] ?? null
       : [...vehicleEligibleLots].sort(
-          (a, b) => b.availableSlots - a.availableSlots,
-        )[0] ?? null;
+        (a, b) => b.availableSlots - a.availableSlots,
+      )[0] ?? null;
 
     return { totalOpenSlots, lowestRate, highlightedLot };
   }, [vehicleEligibleLots, vehicleType, userCoords]);
@@ -296,8 +296,8 @@ export function HomeDiscoveryClient({
                 title="Sort lots nearest to me"
                 aria-label="Use my current location"
                 className={`flex h-[50px] w-[50px] shrink-0 cursor-pointer items-center justify-center rounded-2xl shadow-xl transition sm:h-[54px] sm:w-[54px] ${userCoords
-                    ? "bg-[#FE181A] text-white"
-                    : "bg-white text-[#0B0B0D] hover:bg-zinc-100"
+                  ? "bg-[#FE181A] text-white"
+                  : "bg-white text-[#0B0B0D] hover:bg-zinc-100"
                   } disabled:opacity-60`}
               >
                 <LocateFixed className={`h-5 w-5 ${locating ? "animate-pulse" : ""}`} />
@@ -392,11 +392,10 @@ export function HomeDiscoveryClient({
                         : "Upcoming Pass"}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold lg:py-1 ${
-                      activeBooking.status === "PENDING"
-                        ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                        : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                    }`}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold lg:py-1 ${activeBooking.status === "PENDING"
+                      ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                      : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                      }`}
                   >
                     {activeBooking.referenceCode}
                   </span>
@@ -539,66 +538,66 @@ export function HomeDiscoveryClient({
       {/* Mobile-only Compact Vehicle Type Picker */}
       {showVehicleToggle && (
         <section className="mx-auto max-w-7xl px-4 pt-5 md:hidden">
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setVehicleType("CAR")}
-            aria-pressed={vehicleType === "CAR"}
-            className={`group relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 bg-white px-3 py-2.5 text-left transition ${vehicleType === "CAR"
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setVehicleType("CAR")}
+              aria-pressed={vehicleType === "CAR"}
+              className={`group relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 bg-white px-3 py-2.5 text-left transition ${vehicleType === "CAR"
                 ? "border-[#FE181A] bg-[#FFF1F1]/40 shadow-sm"
                 : "border-zinc-200 hover:border-zinc-300"
-              }`}
-          >
-            <img
-              src="/images/vehicle-car.webp"
-              alt="Car"
-              className="h-12 w-14 shrink-0 object-contain"
-            />
-            <div className="min-w-0">
-              <span className="block font-display text-xs font-bold text-[#0B0B0D]">
-                Car / Sedan
-              </span>
-              <span className="text-[11px] font-medium text-zinc-500">
-                4-wheel bays
-              </span>
-            </div>
-            {vehicleType === "CAR" && (
-              <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
-                <Check className="h-2.5 w-2.5 stroke-[3]" />
-              </span>
-            )}
-          </button>
+                }`}
+            >
+              <img
+                src="/images/vehicle-car.webp"
+                alt="Car"
+                className="h-12 w-14 shrink-0 object-contain"
+              />
+              <div className="min-w-0">
+                <span className="block font-display text-xs font-bold text-[#0B0B0D]">
+                  Car / Sedan
+                </span>
+                <span className="text-[11px] font-medium text-zinc-500">
+                  4-wheel bays
+                </span>
+              </div>
+              {vehicleType === "CAR" && (
+                <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
+                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                </span>
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setVehicleType("MOTORCYCLE")}
-            aria-pressed={vehicleType === "MOTORCYCLE"}
-            className={`group relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 bg-white px-3 py-2.5 text-left transition ${vehicleType === "MOTORCYCLE"
+            <button
+              type="button"
+              onClick={() => setVehicleType("MOTORCYCLE")}
+              aria-pressed={vehicleType === "MOTORCYCLE"}
+              className={`group relative flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 bg-white px-3 py-2.5 text-left transition ${vehicleType === "MOTORCYCLE"
                 ? "border-[#FE181A] bg-[#FFF1F1]/40 shadow-sm"
                 : "border-zinc-200 hover:border-zinc-300"
-              }`}
-          >
-            <img
-              src="/images/vehicle-motorcycle.webp"
-              alt="Motorcycle"
-              className="h-12 w-14 shrink-0 object-contain"
-            />
-            <div className="min-w-0 pr-3">
-              <span className="block font-display text-xs font-bold text-[#0B0B0D]">
-                Motorcycle
-              </span>
-              <span className="text-[11px] font-medium text-zinc-500">
-                2-wheel bays
-              </span>
-            </div>
-            {vehicleType === "MOTORCYCLE" && (
-              <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
-                <Check className="h-2.5 w-2.5 stroke-[3]" />
-              </span>
-            )}
-          </button>
-        </div>
-      </section>
+                }`}
+            >
+              <img
+                src="/images/vehicle-motorcycle.webp"
+                alt="Motorcycle"
+                className="h-12 w-14 shrink-0 object-contain"
+              />
+              <div className="min-w-0 pr-3">
+                <span className="block font-display text-xs font-bold text-[#0B0B0D]">
+                  Motorcycle
+                </span>
+                <span className="text-[11px] font-medium text-zinc-500">
+                  2-wheel bays
+                </span>
+              </div>
+              {vehicleType === "MOTORCYCLE" && (
+                <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#FE181A] text-white">
+                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                </span>
+              )}
+            </button>
+          </div>
+        </section>
       )}
 
       {/* Featured / Nearby Parking Lots */}
@@ -625,42 +624,40 @@ export function HomeDiscoveryClient({
                 aria-label="Vehicle type"
                 className="hidden md:inline-flex items-center gap-1 rounded-2xl border border-zinc-200 bg-white p-1 shadow-sm"
               >
-              <button
-                type="button"
-                onClick={() => setVehicleType("CAR")}
-                aria-pressed={vehicleType === "CAR"}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${
-                  vehicleType === "CAR"
+                <button
+                  type="button"
+                  onClick={() => setVehicleType("CAR")}
+                  aria-pressed={vehicleType === "CAR"}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${vehicleType === "CAR"
                     ? "bg-[#0B0B0D] text-white shadow-sm"
                     : "text-zinc-600 hover:bg-zinc-100 hover:text-[#0B0B0D]"
-                }`}
-              >
-                <img
-                  src="/images/vehicle-car.webp"
-                  alt=""
-                  className="h-6 w-8 object-contain"
-                />
-                <span>Car / Sedan</span>
-              </button>
+                    }`}
+                >
+                  <img
+                    src="/images/vehicle-car.webp"
+                    alt=""
+                    className="h-6 w-8 object-contain"
+                  />
+                  <span>Car / Sedan</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setVehicleType("MOTORCYCLE")}
-                aria-pressed={vehicleType === "MOTORCYCLE"}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${
-                  vehicleType === "MOTORCYCLE"
+                <button
+                  type="button"
+                  onClick={() => setVehicleType("MOTORCYCLE")}
+                  aria-pressed={vehicleType === "MOTORCYCLE"}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${vehicleType === "MOTORCYCLE"
                     ? "bg-[#0B0B0D] text-white shadow-sm"
                     : "text-zinc-600 hover:bg-zinc-100 hover:text-[#0B0B0D]"
-                }`}
-              >
-                <img
-                  src="/images/vehicle-motorcycle.webp"
-                  alt=""
-                  className="h-6 w-8 object-contain"
-                />
-                <span>Motorcycle</span>
-              </button>
-            </div>
+                    }`}
+                >
+                  <img
+                    src="/images/vehicle-motorcycle.webp"
+                    alt=""
+                    className="h-6 w-8 object-contain"
+                  />
+                  <span>Motorcycle</span>
+                </button>
+              </div>
             )}
 
             <div className="flex md:hidden items-center gap-1.5">
@@ -704,11 +701,10 @@ export function HomeDiscoveryClient({
               type="button"
               onClick={() => setQuickFilter(chip.id)}
               aria-pressed={quickFilter === chip.id}
-              className={`inline-flex min-h-[34px] cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition ${
-                quickFilter === chip.id
-                  ? "bg-[#FE181A] text-white shadow-sm"
-                  : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
-              }`}
+              className={`inline-flex min-h-[34px] cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition ${quickFilter === chip.id
+                ? "bg-[#FE181A] text-white shadow-sm"
+                : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                }`}
             >
               {chip.label}
             </button>
@@ -765,8 +761,8 @@ export function HomeDiscoveryClient({
                   <span className="text-zinc-300">•</span>
                   <span
                     className={`text-xs font-bold ${lot.availableSlots > 0
-                        ? "text-emerald-700"
-                        : "text-zinc-500"
+                      ? "text-emerald-700"
+                      : "text-zinc-500"
                       }`}
                   >
                     {lot.availableSlots > 0
@@ -784,8 +780,8 @@ export function HomeDiscoveryClient({
                   />
                   <span
                     className={`absolute right-3 top-3 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-sm ${lot.availableSlots > 0
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-zinc-700 bg-[#0B0B0D] text-white"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-zinc-700 bg-[#0B0B0D] text-white"
                       }`}
                   >
                     {lot.availableSlots > 0
@@ -830,77 +826,77 @@ export function HomeDiscoveryClient({
       {/* 3-Step Guide + Demo Callout (Guests only) */}
       {!sessionUser && (
         <section className="border-t border-zinc-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#0B0B0D]">
-            How SanPark works
-          </h2>
-          <p className="mt-1 text-base text-zinc-600">
-            Designed so any driver can lock a parking slot in under a minute.
-          </p>
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-[#0B0B0D]">
+              How SanPark works
+            </h2>
+            <p className="mt-1 text-base text-zinc-600">
+              Designed so any driver can lock a parking slot in under a minute.
+            </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] font-display text-base font-extrabold text-[#FE181A] md:h-11 md:w-11 md:text-lg">
-                1
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
+              <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] font-display text-base font-extrabold text-[#FE181A] md:h-11 md:w-11 md:text-lg">
+                  1
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
+                    Pick a parking area
+                  </h3>
+                  <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
+                    Browse the interactive map or list to check exact hourly rates, live open slots, and covered options near your destination.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
-                  Pick a parking area
-                </h3>
-                <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
-                  Browse the interactive map or list to check exact hourly rates, live open slots, and covered options near your destination.
-                </p>
+
+              <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] font-display text-base font-extrabold text-[#FE181A] md:h-11 md:w-11 md:text-lg">
+                  2
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
+                    Select time & plate
+                  </h3>
+                  <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
+                    Tap your arrival date, time, and duration. See your exact upfront total with zero hidden booking fees.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] text-[#FE181A] md:h-11 md:w-11">
+                  <QrCode className="h-5 w-5 md:h-6 md:w-6" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
+                    Pay & scan your pass
+                  </h3>
+                  <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
+                    Pay via GCash, Maya, QR Ph, or Card and show your live countdown pass & QR code at the entrance gate.
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] font-display text-base font-extrabold text-[#FE181A] md:h-11 md:w-11 md:text-lg">
-                2
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#0B0B0D] p-6 text-white sm:p-7">
+              <div className="flex items-start gap-3.5">
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#FE181A]" />
+                <div>
+                  <h3 className="font-display text-lg font-bold text-white">
+                    Ready to reserve your parking slot?
+                  </h3>
+                  <p className="mt-0.5 text-sm text-zinc-300 sm:text-base">
+                    Sign in or create a free SanPark account to manage bookings, view QR gate passes, and park faster.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
-                  Select time & plate
-                </h3>
-                <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
-                  Tap your arrival date, time, and duration. See your exact upfront total with zero hidden booking fees.
-                </p>
-              </div>
+              <Link
+                href="/login"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#FE181A] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(254,24,26,0.38)] transition hover:bg-[#D91012]"
+              >
+                Sign In
+              </Link>
             </div>
-
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 md:block md:p-6">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B0B0D] text-[#FE181A] md:h-11 md:w-11">
-                <QrCode className="h-5 w-5 md:h-6 md:w-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-[#0B0B0D] md:mt-4 md:text-lg">
-                  Pay & scan your pass
-                </h3>
-                <p className="mt-1 text-sm text-zinc-600 md:mt-1.5">
-                  Pay via GCash, Maya, QR Ph, or Card and show your live countdown pass & QR code at the entrance gate.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#0B0B0D] p-6 text-white sm:p-7">
-            <div className="flex items-start gap-3.5">
-              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#FE181A]" />
-              <div>
-                <h3 className="font-display text-lg font-bold text-white">
-                  Ready to reserve your parking slot?
-                </h3>
-                <p className="mt-0.5 text-sm text-zinc-300 sm:text-base">
-                  Sign in or create a free SanPark account to manage bookings, view QR gate passes, and park faster.
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/login"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#FE181A] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(254,24,26,0.38)] transition hover:bg-[#D91012]"
-            >
-              Sign In
-            </Link>
-          </div>
           </div>
         </section>
       )}

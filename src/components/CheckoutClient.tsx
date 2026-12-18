@@ -22,8 +22,10 @@ interface CheckoutClientProps {
     plateNumber: string;
     vehicleType: string;
     startTime: string;
-    endTime: string;
+    endTime: string | null;
     hours: number;
+    isOpenTime?: boolean;
+    depositAmount?: number;
     totalAmount: number;
     status: string;
     holdExpiresAt: string | null;

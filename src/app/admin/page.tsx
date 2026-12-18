@@ -98,7 +98,13 @@ export default async function AdminPage() {
 
   const normalizedBookings = bookings.map((b) => ({
     ...b,
-    status: resolveBookingStatus(b.status, b.holdExpiresAt, now),
+    status: resolveBookingStatus(
+      b.status,
+      b.holdExpiresAt,
+      now,
+      b.isOpenTime,
+      b.startTime,
+    ),
   }));
 
   const metrics = {
@@ -123,8 +129,14 @@ export default async function AdminPage() {
     plateNumber: b.plateNumber,
     vehicleType: b.vehicleType,
     startTime: b.startTime.toISOString(),
-    endTime: b.endTime.toISOString(),
+    endTime: b.endTime ? b.endTime.toISOString() : null,
+    hours: b.hours,
+    isOpenTime: b.isOpenTime,
+    hourlyRateApplied: b.hourlyRateApplied,
+    depositAmount: b.depositAmount,
     totalAmount: b.totalAmount,
+    checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
+    exitPaymentMethod: b.exitPaymentMethod,
     status: b.status,
     user: b.user,
     establishment: b.establishment,

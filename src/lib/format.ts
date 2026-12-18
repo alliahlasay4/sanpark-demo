@@ -21,10 +21,9 @@ export function formatDateTime(dateInput: Date | string): string {
 
 export function formatTimeRange(
   startInput: Date | string,
-  endInput: Date | string,
+  endInput: Date | string | null | undefined,
 ): string {
   const start = typeof startInput === "string" ? new Date(startInput) : startInput;
-  const end = typeof endInput === "string" ? new Date(endInput) : endInput;
 
   const dateStr = new Intl.DateTimeFormat("en-PH", {
     timeZone: "Asia/Manila",
@@ -40,7 +39,42 @@ export function formatTimeRange(
     hour12: true,
   });
 
+  if (!endInput) {
+    return `${dateStr} · ${timeFmt.format(start)} – Open Time`;
+  }
+
+  const end = typeof endInput === "string" ? new Date(endInput) : endInput;
   return `${dateStr} · ${timeFmt.format(start)} – ${timeFmt.format(end)}`;
+}
+
+export function calculateOpenTimeBilling(
+  startInput: Date | string,
+  endInput: Date | string,
+  hourlyRate: number,
+  depositAmount: number,
+): {
+  elapsedMinutes: number;
+  billedHours: number;
+  totalAmount: number;
+  balanceDue: number;
+} {
+  const start = typeof startInput === "string" ? new Date(startInput) : startInput;
+  const end = typeof endInput === "string" ? new Date(endInput) : endInput;
+  const elapsedMs = Math.max(0, end.getTime() - start.getTime());
+  const elapsedMinutes = Math.floor(elapsedMs / 60_000);
+
+  // 5-minute grace period, rounded up to 30-minute increments, minimum 1 hour
+  const billableMinutes = Math.max(0, elapsedMinutes - 5);
+  const billedHours = Math.max(1, Math.ceil(billableMinutes / 30) * 0.5);
+  const totalAmount = Math.round(hourlyRate * billedHours);
+  const balanceDue = Math.max(0, totalAmount - depositAmount);
+
+  return {
+    elapsedMinutes,
+    billedHours,
+    totalAmount,
+    balanceDue,
+  };
 }
 
 export function getCurrentManilaDateAndTime(): {

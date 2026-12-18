@@ -5,12 +5,22 @@ import { prisma } from "@/lib/prisma";
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
 export async function expireStaleHolds(db: DbClient = prisma): Promise<void> {
+  const now = new Date();
+  const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+
   await db.booking.updateMany({
     where: {
-      status: BookingStatus.PENDING,
-      holdExpiresAt: {
-        lt: new Date(),
-      },
+      OR: [
+        {
+          status: BookingStatus.PENDING,
+          holdExpiresAt: { lt: now },
+        },
+        {
+          isOpenTime: true,
+          status: BookingStatus.CONFIRMED,
+          startTime: { lt: oneHourAgo },
+        },
+      ],
     },
     data: {
       status: BookingStatus.EXPIRED,
@@ -32,6 +42,8 @@ export function resolveBookingStatus(
   status: BookingStatus,
   holdExpiresAt: Date | null,
   now = new Date(),
+  isOpenTime = false,
+  startTime?: Date | null,
 ): BookingStatus {
   if (
     status === BookingStatus.PENDING &&
@@ -40,7 +52,45 @@ export function resolveBookingStatus(
   ) {
     return BookingStatus.EXPIRED;
   }
+  if (
+    isOpenTime &&
+    status === BookingStatus.CONFIRMED &&
+    startTime &&
+    startTime.getTime() + 60 * 60 * 1000 < now.getTime()
+  ) {
+    return BookingStatus.EXPIRED;
+  }
   return status;
+}
+
+function activeOccupancyWhere(startTime: Date, endTime: Date, now: Date) {
+  const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  return {
+    startTime: { lt: endTime },
+    AND: [
+      {
+        OR: [
+          { endTime: { gt: startTime } },
+          { endTime: null },
+        ],
+      },
+      {
+        OR: [
+          { status: BookingStatus.CONFIRMED, isOpenTime: false },
+          {
+            status: BookingStatus.CONFIRMED,
+            isOpenTime: true,
+            startTime: { gte: oneHourAgo },
+          },
+          { status: BookingStatus.CHECKED_IN },
+          {
+            status: BookingStatus.PENDING,
+            holdExpiresAt: { gt: now },
+          },
+        ],
+      },
+    ],
+  };
 }
 
 export async function getOccupiedSlotCounts(
@@ -54,16 +104,7 @@ export async function getOccupiedSlotCounts(
     by: ["establishmentId"],
     where: {
       ...(establishmentIds ? { establishmentId: { in: establishmentIds } } : {}),
-      startTime: { lt: endTime },
-      endTime: { gt: startTime },
-      OR: [
-        { status: BookingStatus.CONFIRMED },
-        { status: BookingStatus.CHECKED_IN },
-        {
-          status: BookingStatus.PENDING,
-          holdExpiresAt: { gt: now },
-        },
-      ],
+      ...activeOccupancyWhere(startTime, endTime, now),
     },
     _count: {
       _all: true,
@@ -87,16 +128,7 @@ export async function getOccupiedSlotCount(
   return db.booking.count({
     where: {
       establishmentId,
-      startTime: { lt: endTime },
-      endTime: { gt: startTime },
-      OR: [
-        { status: BookingStatus.CONFIRMED },
-        { status: BookingStatus.CHECKED_IN },
-        {
-          status: BookingStatus.PENDING,
-          holdExpiresAt: { gt: now },
-        },
-      ],
+      ...activeOccupancyWhere(startTime, endTime, now),
     },
   });
 }

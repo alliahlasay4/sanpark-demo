@@ -14,6 +14,7 @@ import {
   Printer,
 } from "lucide-react";
 import {
+  calculateOpenTimeBilling,
   formatDateTime,
   formatPeso,
   formatTimeRange,
@@ -27,10 +28,14 @@ interface BookingPassProps {
     plateNumber: string;
     vehicleType: string;
     startTime: string;
-    endTime: string;
+    endTime: string | null;
     hours: number;
+    isOpenTime?: boolean;
     hourlyRateApplied: number;
+    depositAmount?: number;
     totalAmount: number;
+    checkedOutAt?: string | null;
+    exitPaymentMethod?: string | null;
     status: string;
     establishment: {
       name: string;
@@ -83,8 +88,8 @@ export function BookingPassClient({
   }, []);
 
   const startMs = new Date(booking.startTime).getTime();
-  const endMs = new Date(booking.endTime).getTime();
-  const totalWindowMs = Math.max(1, endMs - startMs);
+  const endMs = booking.endTime ? new Date(booking.endTime).getTime() : null;
+  const totalWindowMs = endMs ? Math.max(1, endMs - startMs) : 1;
 
   const isLiveEligible =
     booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
@@ -92,6 +97,16 @@ export function BookingPassClient({
   let timerLabel = "PASS STATUS";
   let timerDisplay = booking.status.replace("_", " ");
   let progress = 0;
+
+  const liveBilling =
+    booking.isOpenTime && nowMs !== null
+      ? calculateOpenTimeBilling(
+          booking.startTime,
+          new Date(Math.max(nowMs, startMs)),
+          booking.hourlyRateApplied,
+          booking.depositAmount ?? booking.hourlyRateApplied,
+        )
+      : null;
 
   if (isLiveEligible) {
     if (nowMs === null) {
@@ -102,7 +117,11 @@ export function BookingPassClient({
       timerLabel = "ARRIVING IN";
       timerDisplay = formatCountdown(Math.max(0, Math.floor((startMs - nowMs) / 1000)));
       progress = 1;
-    } else if (nowMs < endMs) {
+    } else if (booking.isOpenTime) {
+      timerLabel = "ELAPSED TIME (OPEN TIME)";
+      timerDisplay = formatCountdown(Math.max(0, Math.floor((nowMs - startMs) / 1000)));
+      progress = 1;
+    } else if (endMs !== null && nowMs < endMs) {
       timerLabel = "TIME REMAINING";
       timerDisplay = formatCountdown(Math.max(0, Math.floor((endMs - nowMs) / 1000)));
       progress = Math.max(0, Math.min(1, (endMs - nowMs) / totalWindowMs));
@@ -241,6 +260,24 @@ export function BookingPassClient({
             <p className="mt-1 font-mono text-3xl font-extrabold tabular-nums tracking-wider text-white sm:text-4xl">
               {timerDisplay}
             </p>
+            {booking.isOpenTime && isLiveEligible && liveBilling && (
+              <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-center text-xs text-zinc-300">
+                <span>
+                  Est. total:{" "}
+                  <strong className="font-mono text-white">
+                    {formatPeso(liveBilling.totalAmount)}
+                  </strong>{" "}
+                  ({liveBilling.billedHours}h)
+                </span>
+                <span className="mx-2 text-zinc-500">·</span>
+                <span>
+                  Balance due on exit:{" "}
+                  <strong className="font-mono text-[#FE181A]">
+                    {formatPeso(liveBilling.balanceDue)}
+                  </strong>
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

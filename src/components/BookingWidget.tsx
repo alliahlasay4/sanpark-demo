@@ -26,6 +26,8 @@ interface BookingWidgetProps {
   initialTime: string;
   initialHours: number;
   initialVehicleType: "CAR" | "MOTORCYCLE";
+  openTime?: string;
+  closeTime?: string;
   user: {
     id: string;
     name: string;
@@ -89,6 +91,8 @@ export function BookingWidget({
   initialTime,
   initialHours,
   initialVehicleType,
+  openTime,
+  closeTime,
   user,
 }: BookingWidgetProps) {
   const router = useRouter();
@@ -101,6 +105,17 @@ export function BookingWidget({
   const [time, setTime] = useState(initialTime);
   const [showCustomTime, setShowCustomTime] = useState(true);
   const [hours, setHours] = useState(initialHours);
+  const [isOpenTimeSelected, setIsOpenTimeSelected] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const init = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(interval);
+    };
+  }, []);
   const savedVehicles = user?.vehicles ?? [];
   const defaultSavedVehicle =
     savedVehicles.find(
@@ -128,10 +143,27 @@ export function BookingWidget({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const todayStr = next7Days[0]?.dateStr ?? "";
+  const selectedStartMs = useMemo(() => {
+    const parsed = new Date(`${date}T${time}:00+08:00`);
+    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+  }, [date, time]);
+  const canUseOpenTime =
+    date === todayStr &&
+    selectedStartMs > 0 &&
+    (nowMs === null || selectedStartMs <= nowMs + 90 * 60 * 1000);
+
+  const isOpenTime = isOpenTimeSelected && canUseOpenTime;
   const activeRate = vehicleType === "MOTORCYCLE" ? motorcycleRate : hourlyRate;
-  const totalAmount = Math.round(activeRate * hours);
+  const effectiveHours = isOpenTime ? 1 : hours;
+  const totalAmount = Math.round(activeRate * effectiveHours);
   const baseHours = Math.floor(hours);
   const hasHalfHour = hours % 1 === 0.5;
+
+  const hasClosingTimeNotice =
+    Boolean(closeTime) &&
+    openTime !== closeTime &&
+    !/24\s*h|24\/7|always/i.test(closeTime ?? "");
 
   function handleSelectNow() {
     const { dateStr, timeStr } = getCurrentManilaDateAndTime();
@@ -149,7 +181,7 @@ export function BookingWidget({
         const params = new URLSearchParams({
           date,
           time,
-          hours: String(hours),
+          hours: String(effectiveHours),
         });
         const res = await fetch(
           `/api/establishments/${establishmentId}?${params.toString()}`,
@@ -172,7 +204,7 @@ export function BookingWidget({
       clearTimeout(t);
       controller.abort();
     };
-  }, [establishmentId, date, time, hours]);
+  }, [establishmentId, date, time, effectiveHours]);
 
   async function handleReserve(e: React.FormEvent) {
     e.preventDefault();
@@ -201,7 +233,8 @@ export function BookingWidget({
           plateNumber: plateNumber.trim().toUpperCase(),
           vehicleType,
           startTime: startTime.toISOString(),
-          hours,
+          isOpenTime,
+          hours: effectiveHours,
         }),
       });
 
@@ -459,13 +492,17 @@ export function BookingWidget({
             </span>
             <button
               type="button"
-              onClick={() =>
-                setHours(hasHalfHour ? baseHours : baseHours + 0.5)
-              }
-              aria-pressed={hasHalfHour}
-              className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition ${hasHalfHour
-                ? "border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
-                : "border-zinc-200 bg-[#F5F5F7] text-zinc-700 hover:border-zinc-400"
+              disabled={isOpenTime}
+              onClick={() => {
+                if (isOpenTime) return;
+                setHours(hasHalfHour ? baseHours : baseHours + 0.5);
+              }}
+              aria-pressed={!isOpenTime && hasHalfHour}
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition ${isOpenTime
+                ? "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400"
+                : hasHalfHour
+                  ? "cursor-pointer border-[#FE181A] bg-[#FE181A] text-white shadow-sm"
+                  : "cursor-pointer border-zinc-200 bg-[#F5F5F7] text-zinc-700 hover:border-zinc-400"
                 }`}
             >
               +30m
@@ -473,12 +510,15 @@ export function BookingWidget({
           </div>
           <div className="flex flex-wrap gap-2">
             {DURATION_OPTIONS.map((h) => {
-              const selected = baseHours === h;
+              const selected = !isOpenTime && baseHours === h;
               return (
                 <button
                   key={h}
                   type="button"
-                  onClick={() => setHours(hasHalfHour ? h + 0.5 : h)}
+                  onClick={() => {
+                    setIsOpenTimeSelected(false);
+                    setHours(hasHalfHour ? h + 0.5 : h);
+                  }}
                   aria-pressed={selected}
                   className={`min-h-[38px] min-w-[46px] cursor-pointer rounded-full border px-3 font-mono text-xs font-bold tabular-nums transition ${selected
                     ? "border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"
@@ -489,7 +529,48 @@ export function BookingWidget({
                 </button>
               );
             })}
+            <button
+              type="button"
+              disabled={!canUseOpenTime}
+              onClick={() => {
+                if (!canUseOpenTime) return;
+                setIsOpenTimeSelected(true);
+              }}
+              aria-pressed={isOpenTime}
+              title={
+                canUseOpenTime
+                  ? "Pay 1h deposit now, settle remaining balance on exit"
+                  : "Available for Today / Now arrivals only"
+              }
+              className={`min-h-[38px] rounded-full border px-3.5 text-xs font-bold transition ${!canUseOpenTime
+                ? "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400"
+                : isOpenTime
+                  ? "cursor-pointer border-[#0B0B0D] bg-[#0B0B0D] text-white shadow-sm"
+                  : "cursor-pointer border-zinc-200 bg-white text-[#0B0B0D] hover:border-zinc-400"
+                }`}
+            >
+              Open Time
+            </button>
           </div>
+          {!canUseOpenTime && (
+            <p className="mt-1.5 text-[11px] text-zinc-500">
+              Open Time is available for Today / Now arrivals only.
+            </p>
+          )}
+          {isOpenTime && (
+            <div className="mt-2 rounded-xl border border-zinc-200 bg-[#F5F5F7] px-3 py-2 text-xs text-zinc-600">
+              <p>
+                Pay a <strong className="text-[#0B0B0D]">1h deposit</strong> now.
+                Your slot stays held until the attendant checks you out (billed
+                in 30m increments with a 5m grace period).
+              </p>
+              {hasClosingTimeNotice && (
+                <p className="mt-1 font-semibold text-amber-700">
+                  Note: This lot closes at {closeTime} — check out before closing.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Saved Vehicle Selector (for logged-in drivers with saved vehicles) */}
@@ -522,11 +603,10 @@ export function BookingWidget({
                       setVehicleType(v.vehicleType);
                       setPlateNumber(v.plateNumber);
                     }}
-                    className={`cursor-pointer rounded-2xl border px-3 py-2 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                      active
+                    className={`cursor-pointer rounded-2xl border px-3 py-2 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${active
                         ? "border-[#FE181A] bg-[#FFF1F1]/70 text-[#0B0B0D] shadow-xs"
                         : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
-                    }`}
+                      }`}
                   >
                     <span className="block font-bold">{v.details}</span>
                     <span className="font-mono text-[11px] font-semibold text-zinc-500">
@@ -572,18 +652,26 @@ export function BookingWidget({
         <div className="space-y-2 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-sm text-zinc-700">
           <div className="flex justify-between">
             <span>
-              {formatPeso(activeRate)} × {hours} hour{hours > 1 ? "s" : ""}
+              {isOpenTime
+                ? `${formatPeso(activeRate)} × 1h deposit (Open Time)`
+                : `${formatPeso(activeRate)} × ${hours} hour${hours > 1 ? "s" : ""}`}
             </span>
             <span className="font-mono font-semibold tabular-nums text-[#0B0B0D]">
               {formatPeso(totalAmount)}
             </span>
           </div>
+          {isOpenTime && (
+            <div className="flex justify-between text-xs text-zinc-500">
+              <span>Remaining balance</span>
+              <span>Billed on exit (30m increments)</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span>Booking fee</span>
             <span className="font-bold text-emerald-700">Free</span>
           </div>
           <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-extrabold text-[#0B0B0D]">
-            <span>Total due</span>
+            <span>{isOpenTime ? "Deposit due now" : "Total due"}</span>
             <span className="font-mono tabular-nums">{formatPeso(totalAmount)}</span>
           </div>
         </div>
