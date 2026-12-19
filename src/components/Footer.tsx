@@ -6,8 +6,12 @@ export function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FE181A] font-display text-sm font-extrabold text-white">
-              P
+            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-black ring-1 ring-white/15">
+              <img
+                src="/images/sanpark-logo.png"
+                alt="SanPark"
+                className="h-full w-full scale-125 object-contain"
+              />
             </span>
             <p className="font-display text-base font-bold text-white">
               San<span className="text-[#FE181A]">Park</span>

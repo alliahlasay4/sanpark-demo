@@ -144,9 +144,12 @@ export function PwaManager() {
           className="no-print fixed inset-x-4 bottom-20 z-30 rounded-2xl border border-white/15 bg-[#0B0B0D] p-4 text-white shadow-2xl md:inset-x-auto md:bottom-6 md:right-6 md:w-96"
         >
           <div className="flex items-start gap-3">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FE181A] font-display text-lg font-extrabold text-white">
-              P
-              <span className="absolute -bottom-0.5 right-1 h-2 w-2 rounded-full bg-white ring-2 ring-[#FE181A]" />
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black ring-1 ring-white/15">
+              <img
+                src="/images/sanpark-logo.png"
+                alt="SanPark"
+                className="h-full w-full scale-125 object-contain"
+              />
             </div>
 
             <div className="min-w-0 flex-1">

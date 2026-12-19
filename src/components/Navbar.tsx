@@ -25,9 +25,12 @@ export async function Navbar() {
             href="/"
             className="flex items-center gap-2.5 rounded-xl text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FE181A]"
           >
-            <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#FE181A] font-display text-xl font-extrabold text-white shadow-[0_4px_14px_rgba(254,24,26,0.45)]">
-              P
-              <span className="absolute -bottom-0.5 right-1 h-2 w-2 rounded-full bg-white ring-2 ring-[#FE181A]" />
+            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-black ring-1 ring-white/15">
+              <img
+                src="/images/sanpark-logo.png"
+                alt="SanPark"
+                className="h-full w-full scale-125 object-contain"
+              />
             </span>
             <span className="flex flex-col leading-tight">
               <span className="font-display text-lg font-extrabold tracking-tight text-white">
