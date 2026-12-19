@@ -191,6 +191,7 @@ self.addEventListener("fetch", (event) => {
   // Never intercept API routes or Next.js dev HMR / streaming endpoints
   if (
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_next/hmr") ||
     url.pathname.startsWith("/_next/webpack-hmr") ||
     url.pathname.startsWith("/_next/turbopack") ||
     request.headers.get("accept")?.includes("text/event-stream")

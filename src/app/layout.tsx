@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { PwaManager } from "@/components/PwaManager";
+import { SplashScreen } from "@/components/SplashScreen";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -57,8 +58,17 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${plusJakarta.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(sessionStorage.getItem("sanpark_splash_seen")==="1"){document.documentElement.classList.add("splash-skip")}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#F5F5F7] text-[#0B0B0D] text-base selection:bg-[#FE181A]/15 selection:text-[#0B0B0D]">
+        <SplashScreen />
         <PwaManager />
         {children}
       </body>
