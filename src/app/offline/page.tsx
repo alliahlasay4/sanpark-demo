@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function OfflinePage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
-      <header className="border-b border-white/10 bg-[#0B0B0D] text-white">
+      <header className="border-b border-white/10 bg-[#0B0B0D] pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link
             href="/"

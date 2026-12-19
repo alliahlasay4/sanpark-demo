@@ -119,7 +119,7 @@ export function PwaManager() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print sticky top-0 z-50 border-b border-white/15 bg-[#0B0B0D] px-4 py-2 text-xs text-white"
+          className="no-print sticky top-0 z-50 border-b border-white/15 bg-[#0B0B0D] px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-xs text-white"
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <span className="flex items-center gap-2 font-medium text-zinc-200">
