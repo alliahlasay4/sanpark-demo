@@ -1,11 +1,21 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { Role, VehicleType } from "@prisma/client";
+import { AccountStatus, KycStatus, Role, VehicleType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { validateUploadedDocument } from "@/lib/documents";
 
-const registerSchema = z.object({
+const hostRegisterSchema = z.object({
+  role: z.literal(Role.HOST),
+  name: z.string().trim().min(2, "Please enter your full name."),
+  email: z.string().trim().email("Please enter a valid email address."),
+  phone: z.string().trim().optional(),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters long."),
+});
+
+const driverRegisterSchema = z.object({
   name: z.string().trim().min(2, "Please enter your full name."),
   email: z.string().trim().email("Please enter a valid email address."),
   phone: z.string().trim().optional(),
@@ -35,20 +45,119 @@ const registerSchema = z.object({
     .min(6, "Password must be at least 6 characters long."),
 });
 
+async function handleHostRegistration(raw: {
+  role: string;
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+}) {
+  const parsed = hostRegisterSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid input." },
+      { status: 400 },
+    );
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    return NextResponse.json(
+      { error: "An account with this email already exists." },
+      { status: 409 },
+    );
+  }
+
+  const passwordHash = await hashPassword(parsed.data.password);
+  const user = await prisma.user.create({
+    data: {
+      name: parsed.data.name,
+      email,
+      phone: parsed.data.phone || null,
+      passwordHash,
+      role: Role.HOST,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+    },
+  });
+
+  await setSessionCookie({
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+  });
+
+  return NextResponse.json({ user }, { status: 201 });
+}
+
 export async function POST(request: Request) {
   try {
     const contentType = request.headers.get("content-type") ?? "";
+
+    // JSON host registration path
+    if (contentType.includes("application/json")) {
+      const body = (await request.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      if (body.role !== Role.HOST) {
+        return NextResponse.json(
+          {
+            error:
+              "Driver registration requires multipart form data with your OR/CR and driver's license.",
+          },
+          { status: 400 },
+        );
+      }
+
+      return handleHostRegistration({
+        role: String(body.role ?? ""),
+        name: String(body.name ?? ""),
+        email: String(body.email ?? ""),
+        phone: String(body.phone ?? ""),
+        password: String(body.password ?? ""),
+      });
+    }
+
     if (!contentType.includes("multipart/form-data")) {
       return NextResponse.json(
         {
           error:
-            "Registration requires multipart form data with your OR/CR and driver's license.",
+            "Registration requires multipart form data for drivers or JSON with role=HOST for parking hosts.",
         },
         { status: 400 },
       );
     }
 
     const formData = await request.formData();
+    const requestedRole = String(formData.get("role") ?? Role.DRIVER);
+
+    if (requestedRole === Role.ADMIN) {
+      return NextResponse.json(
+        { error: "Cannot self-register an administrator account." },
+        { status: 403 },
+      );
+    }
+
+    if (requestedRole === Role.HOST) {
+      return handleHostRegistration({
+        role: Role.HOST,
+        name: String(formData.get("name") ?? ""),
+        email: String(formData.get("email") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        password: String(formData.get("password") ?? ""),
+      });
+    }
+
     const rawFields = {
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
@@ -62,7 +171,7 @@ export async function POST(request: Request) {
       password: String(formData.get("password") ?? ""),
     };
 
-    const parsed = registerSchema.safeParse(rawFields);
+    const parsed = driverRegisterSchema.safeParse(rawFields);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Invalid input." },
@@ -118,6 +227,8 @@ export async function POST(request: Request) {
         driversLicenseMime: licenseCheck.mime,
         driversLicenseBytes: Buffer.from(licenseArrayBuffer),
         documentsSubmittedAt: new Date(),
+        kycStatus: KycStatus.PENDING,
+        accountStatus: AccountStatus.ACTIVE,
         passwordHash,
         role: Role.DRIVER,
         vehicles: {
@@ -138,6 +249,7 @@ export async function POST(request: Request) {
         email: true,
         phone: true,
         role: true,
+        kycStatus: true,
         defaultPlateNumber: true,
         defaultVehicleType: true,
         vehicleDetails: true,

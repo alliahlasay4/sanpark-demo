@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { VehicleType } from "@prisma/client";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
 import { validateUploadedDocument } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
 
@@ -33,7 +33,7 @@ const createVehicleSchema = z.object({
 
 export async function GET() {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const vehicles = await prisma.vehicle.findMany({
       where: { userId: user.id },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
@@ -42,8 +42,16 @@ export async function GET() {
 
     return NextResponse.json({ vehicles });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("GET /api/profile/vehicles error:", err);
     return NextResponse.json(
@@ -55,7 +63,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.includes("multipart/form-data")) {
       return NextResponse.json(
@@ -140,8 +148,16 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ vehicle }, { status: 201 });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("POST /api/profile/vehicles error:", err);
     return NextResponse.json(

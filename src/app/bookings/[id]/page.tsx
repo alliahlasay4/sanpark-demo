@@ -20,6 +20,12 @@ export default async function BookingPassPage({
   if (!user) {
     redirect("/login");
   }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
+  }
 
   const { id } = await params;
   const sp = await searchParams;
@@ -37,7 +43,7 @@ export default async function BookingPassPage({
     notFound();
   }
 
-  if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+  if (booking.userId !== user.id) {
     redirect("/bookings");
   }
 

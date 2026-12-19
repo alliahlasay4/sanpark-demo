@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Role } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
@@ -11,6 +12,12 @@ export default async function ProfilePage() {
   const user = await getSessionUser();
   if (!user) {
     redirect("/login?next=/profile");
+  }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
   }
 
   let vehicles = await prisma.vehicle.findMany({
@@ -81,6 +88,8 @@ export default async function ProfilePage() {
             licenseNumber: user.licenseNumber,
             orcrDocumentName: user.orcrDocumentName,
             driversLicenseName: user.driversLicenseName,
+            kycStatus: user.kycStatus,
+            kycRejectionReason: user.kycRejectionReason,
           }}
           initialVehicles={serializedVehicles}
         />

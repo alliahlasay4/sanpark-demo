@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { WalletTransactionType } from "@prisma/client";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 const topUpSchema = z.object({
@@ -22,7 +22,7 @@ const CHANNEL_LABELS: Record<"GCASH" | "MAYA" | "QRPH" | "CARD", string> = {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const body = await request.json();
     const parsed = topUpSchema.safeParse(body);
 
@@ -62,8 +62,16 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("POST /api/wallet/topup error:", err);
     return NextResponse.json(

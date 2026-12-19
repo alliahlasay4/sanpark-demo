@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AccountStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie, verifyPassword } from "@/lib/auth";
 
@@ -33,6 +34,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Incorrect email or password." },
         { status: 401 },
+      );
+    }
+
+    if (user.accountStatus === AccountStatus.SUSPENDED) {
+      return NextResponse.json(
+        {
+          error:
+            "This account has been suspended. Please contact SanPark support.",
+        },
+        { status: 403 },
       );
     }
 

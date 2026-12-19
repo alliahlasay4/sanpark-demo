@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookingStatus, VehicleType } from "@prisma/client";
+import { BookingStatus, KycStatus, VehicleType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
+import {
+  getPlatformConfig,
+  isEstablishmentPubliclyBookable,
+} from "@/lib/platform";
 import {
   expireStaleHolds,
   generateReferenceCode,
@@ -34,7 +38,7 @@ const createBookingSchema = z.object({
 
 export async function GET() {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     scheduleExpireStaleHolds();
     const now = new Date();
 
@@ -60,8 +64,16 @@ export async function GET() {
 
     return NextResponse.json({ bookings: normalizedBookings });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("GET /api/bookings error:", err);
     return NextResponse.json(
@@ -73,7 +85,19 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
+
+    if (user.kycStatus === KycStatus.REJECTED) {
+      return NextResponse.json(
+        {
+          error: user.kycRejectionReason
+            ? `Your driver verification was rejected: ${user.kycRejectionReason}. Please re-upload your documents in Profile.`
+            : "Your driver verification was rejected. Please re-upload your OR/CR and driver's license in Profile before booking.",
+        },
+        { status: 403 },
+      );
+    }
+
     const body = await request.json();
     const parsed = createBookingSchema.safeParse(body);
 
@@ -122,9 +146,10 @@ export async function POST(request: Request) {
 
       const establishment = await tx.establishment.findUnique({
         where: { id: parsed.data.establishmentId },
+        include: { host: { select: { accountStatus: true } } },
       });
 
-      if (!establishment || !establishment.isActive) {
+      if (!establishment || !isEstablishmentPubliclyBookable(establishment)) {
         throw new Error("ESTABLISHMENT_UNAVAILABLE");
       }
 
@@ -146,6 +171,7 @@ export async function POST(request: Request) {
         throw new Error("NO_SLOTS_AVAILABLE");
       }
 
+      const config = await getPlatformConfig(tx);
       const hourlyRateApplied =
         parsed.data.vehicleType === VehicleType.MOTORCYCLE
           ? establishment.motorcycleRate
@@ -175,6 +201,7 @@ export async function POST(request: Request) {
           hourlyRateApplied,
           depositAmount,
           totalAmount,
+          commissionRatePercent: config.commissionRatePercent,
           status: BookingStatus.PENDING,
           holdExpiresAt,
         },
@@ -191,6 +218,12 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: "Please log in to reserve a parking space." },
           { status: 401 },
+        );
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Only driver accounts can reserve parking spots." },
+          { status: 403 },
         );
       }
       if (err.message === "ESTABLISHMENT_UNAVAILABLE") {

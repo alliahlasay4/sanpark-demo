@@ -2,7 +2,7 @@ import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
-import { Role } from "@prisma/client";
+import { AccountStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const SESSION_COOKIE = "sanpark_session";
@@ -55,7 +55,9 @@ export async function verifySessionToken(
       typeof payload.userId !== "string" ||
       typeof payload.email !== "string" ||
       typeof payload.name !== "string" ||
-      (payload.role !== Role.DRIVER && payload.role !== Role.ADMIN)
+      (payload.role !== Role.DRIVER &&
+        payload.role !== Role.HOST &&
+        payload.role !== Role.ADMIN)
     ) {
       return null;
     }
@@ -109,6 +111,9 @@ export const getSessionUser = cache(async () => {
       email: true,
       phone: true,
       role: true,
+      accountStatus: true,
+      kycStatus: true,
+      kycRejectionReason: true,
       defaultPlateNumber: true,
       defaultVehicleType: true,
       vehicleDetails: true,
@@ -117,6 +122,7 @@ export const getSessionUser = cache(async () => {
       driversLicenseName: true,
       documentsSubmittedAt: true,
       walletBalance: true,
+      hostBalance: true,
       createdAt: true,
       vehicles: {
         orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
@@ -131,6 +137,10 @@ export const getSessionUser = cache(async () => {
     },
   });
 
+  if (!user || user.accountStatus === AccountStatus.SUSPENDED) {
+    return null;
+  }
+
   return user;
 });
 
@@ -138,6 +148,22 @@ export async function requireUser() {
   const user = await getSessionUser();
   if (!user) {
     throw new Error("UNAUTHORIZED");
+  }
+  return user;
+}
+
+export async function requireDriver() {
+  const user = await requireUser();
+  if (user.role !== Role.DRIVER) {
+    throw new Error("FORBIDDEN");
+  }
+  return user;
+}
+
+export async function requireHost() {
+  const user = await requireUser();
+  if (user.role !== Role.HOST) {
+    throw new Error("FORBIDDEN");
   }
   return user;
 }

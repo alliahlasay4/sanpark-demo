@@ -1,6 +1,7 @@
 import { BookingStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { PUBLIC_ESTABLISHMENT_WHERE } from "@/lib/platform";
 import {
   getOccupiedSlotCounts,
   scheduleExpireStaleHolds,
@@ -24,7 +25,7 @@ export default async function HomePage() {
   const [session, lots, occupiedMap] = await Promise.all([
     getSessionUser(),
     prisma.establishment.findMany({
-      where: { isActive: true },
+      where: PUBLIC_ESTABLISHMENT_WHERE,
       orderBy: { hourlyRate: "asc" },
     }),
     getOccupiedSlotCounts(defaultWindow.startTime, defaultWindow.endTime),

@@ -32,7 +32,11 @@ export async function GET(
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
     }
 
-    if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+    if (
+      booking.userId !== user.id &&
+      user.role !== Role.ADMIN &&
+      !(user.role === Role.HOST && booking.establishment.hostId === user.id)
+    ) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 

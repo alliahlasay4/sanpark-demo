@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,18 +11,33 @@ import {
   KeyRound,
   Lock,
   Mail,
+  Phone,
   ShieldCheck,
+  User,
 } from "lucide-react";
 
 interface SettingsClientProps {
   currentEmail: string;
   userName: string;
+  userPhone?: string;
+  userRole?: "DRIVER" | "HOST" | "ADMIN";
 }
 
 export function SettingsClient({
   currentEmail,
   userName,
+  userPhone = "",
+  userRole = "DRIVER",
 }: SettingsClientProps) {
+  const router = useRouter();
+
+  // Contact details state (for Host & Admin accounts who don't use /profile)
+  const [name, setName] = useState(userName);
+  const [phone, setPhone] = useState(userPhone);
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactMessage, setContactMessage] = useState<string | null>(null);
+  const [contactError, setContactError] = useState<string | null>(null);
+
   // Prototype email change state (non-functional)
   const [prototypeEmail, setPrototypeEmail] = useState(currentEmail);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
@@ -35,6 +51,31 @@ export function SettingsClient({
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  async function handleContactSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setContactError(null);
+    setContactMessage(null);
+    setSavingContact(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setContactError(data.error || "Could not update contact details.");
+        return;
+      }
+      setContactMessage("Contact details saved.");
+      router.refresh();
+    } catch {
+      setContactError("Network error while saving contact details.");
+    } finally {
+      setSavingContact(false);
+    }
+  }
 
   function handlePrototypeEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -130,6 +171,85 @@ export function SettingsClient({
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {userRole !== "DRIVER" && (
+          <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs lg:col-span-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF1F1] text-[#FE181A]">
+                <User className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                  Contact Details ({userRole === "HOST" ? "Host" : "Admin"})
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Update your display name and phone number.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleContactSubmit}
+              className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3"
+            >
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Full name
+                </span>
+                <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-3.5 focus-within:border-[#FE181A] focus-within:bg-white">
+                  <User className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    minLength={2}
+                    className="w-full bg-transparent text-sm text-[#0B0B0D] focus:outline-none"
+                  />
+                </div>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Mobile number
+                </span>
+                <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-3.5 focus-within:border-[#FE181A] focus-within:bg-white">
+                  <Phone className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0917 000 0000"
+                    className="w-full bg-transparent text-sm text-[#0B0B0D] placeholder:text-zinc-400 focus:outline-none"
+                  />
+                </div>
+              </label>
+
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={savingContact}
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-[#0B0B0D] px-5 py-2 text-sm font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  {savingContact ? "Saving..." : "Save Contact Details"}
+                </button>
+              </div>
+            </form>
+
+            {contactError && (
+              <div className="mt-3 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{contactError}</span>
+              </div>
+            )}
+            {contactMessage && (
+              <div className="mt-3 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{contactMessage}</span>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Change Email (Prototype Only) */}
         <section className="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
           <div className="flex items-start justify-between gap-3">

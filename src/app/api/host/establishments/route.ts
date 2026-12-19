@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { EstablishmentApprovalStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireHost } from "@/lib/auth";
 
 const createLotSchema = z.object({
-  name: z.string().trim().min(3),
-  area: z.string().trim().min(2),
-  address: z.string().trim().min(5),
+  name: z.string().trim().min(3, "Lot name must be at least 3 characters."),
+  area: z.string().trim().min(2, "Please provide an area or city."),
+  address: z.string().trim().min(5, "Please provide the street address."),
   lat: z.coerce.number().min(4.5).max(21.5),
   lng: z.coerce.number().min(116.0).max(127.0),
   hourlyRate: z.coerce.number().int().min(10).max(500),
@@ -18,13 +19,16 @@ const createLotSchema = z.object({
   supportsMotorcycle: z.boolean().default(true),
   hasCctv: z.boolean().default(true),
   hasPwdAccess: z.boolean().default(false),
-  description: z.string().trim().min(5),
-  instructions: z.string().trim().min(5),
+  description: z.string().trim().min(5, "Please add a short description."),
+  instructions: z
+    .string()
+    .trim()
+    .min(5, "Please add gate check-in instructions."),
 });
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin();
+    const host = await requireHost();
     const body = await request.json();
     const parsed = createLotSchema.safeParse(body);
 
@@ -39,12 +43,16 @@ export async function POST(request: Request) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
-    const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+    const slug = `${baseSlug || "lot"}-${Date.now().toString().slice(-5)}`;
 
     const lot = await prisma.establishment.create({
       data: {
         ...parsed.data,
+        hostId: host.id,
         slug,
+        isActive: true,
+        approvalStatus: EstablishmentApprovalStatus.PENDING,
+        adminNote: null,
         imageUrl: "/lots/greenhills.svg",
       },
     });
@@ -56,12 +64,15 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
       }
       if (err.message === "FORBIDDEN") {
-        return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+        return NextResponse.json(
+          { error: "Host access required." },
+          { status: 403 },
+        );
       }
     }
-    console.error("POST /api/admin/establishments error:", err);
+    console.error("POST /api/host/establishments error:", err);
     return NextResponse.json(
-      { error: "Could not create parking establishment." },
+      { error: "Could not submit parking establishment." },
       { status: 500 },
     );
   }

@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookingStatus, PaymentStatus, Role } from "@prisma/client";
+import {
+  BookingStatus,
+  EstablishmentApprovalStatus,
+  KycStatus,
+  PaymentStatus,
+  PayoutStatus,
+  Role,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getPlatformConfig } from "@/lib/platform";
 import {
   getOccupiedSlotCounts,
   resolveBookingStatus,
@@ -30,13 +38,15 @@ export default async function AdminPage() {
               Admin access required
             </h1>
             <p className="mt-2 text-base text-zinc-600">
-              You are currently signed in as a driver ({user.email}). Please sign in with an establishment administrator account to view this dashboard.
+              You are currently signed in as a {user.role.toLowerCase()} ({user.email}). Please sign in with a platform administrator account to view this governance dashboard.
             </p>
             <Link
-              href="/explore"
+              href={user.role === Role.HOST ? "/host" : "/explore"}
               className="mt-6 inline-flex min-h-[48px] items-center rounded-full bg-[#FE181A] px-6 py-2.5 text-base font-bold text-white hover:bg-[#D91012]"
             >
-              Back to Find Parking
+              {user.role === Role.HOST
+                ? "Go to Host Dashboard"
+                : "Back to Find Parking"}
             </Link>
           </div>
         </main>
@@ -49,81 +59,156 @@ export default async function AdminPage() {
   const now = new Date();
   const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
 
-  const [bookings, establishments, paidAggregate, occupiedMap] =
-    await Promise.all([
-      prisma.booking.findMany({
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              vehicleDetails: true,
-              licenseNumber: true,
-              orcrDocumentName: true,
-              driversLicenseName: true,
-            },
+  const [
+    bookings,
+    establishments,
+    paidAggregate,
+    commissionAggregate,
+    occupiedMap,
+    kycDrivers,
+    payoutRequests,
+    users,
+    config,
+  ] = await Promise.all([
+    prisma.booking.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            kycStatus: true,
           },
-          establishment: { select: { id: true, name: true, area: true } },
-          payment: { select: { status: true, method: true } },
         },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      }),
-      prisma.establishment.findMany({
-        orderBy: { name: "asc" },
-      }),
-      prisma.payment.aggregate({
-        where: { status: PaymentStatus.PAID },
-        _sum: { amount: true },
-      }),
-      getOccupiedSlotCounts(now, oneHourLater),
-    ]);
+        establishment: {
+          select: {
+            id: true,
+            name: true,
+            area: true,
+            host: { select: { id: true, name: true, email: true } },
+          },
+        },
+        payment: {
+          select: { status: true, method: true, amount: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 150,
+    }),
+    prisma.establishment.findMany({
+      include: {
+        host: {
+          select: { id: true, name: true, email: true, accountStatus: true },
+        },
+        _count: {
+          select: { bookings: true },
+        },
+      },
+      orderBy: [{ approvalStatus: "asc" }, { createdAt: "desc" }],
+    }),
+    prisma.payment.aggregate({
+      where: { status: PaymentStatus.PAID },
+      _sum: { amount: true },
+    }),
+    prisma.booking.aggregate({
+      where: { settledToHostAt: { not: null } },
+      _sum: { platformFeeAmount: true },
+    }),
+    getOccupiedSlotCounts(now, oneHourLater),
+    prisma.user.findMany({
+      where: { role: Role.DRIVER },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        licenseNumber: true,
+        orcrDocumentName: true,
+        driversLicenseName: true,
+        documentsSubmittedAt: true,
+        kycStatus: true,
+        kycReviewedAt: true,
+        kycRejectionReason: true,
+        accountStatus: true,
+        vehicles: {
+          select: {
+            id: true,
+            vehicleType: true,
+            details: true,
+            plateNumber: true,
+            orcrDocumentName: true,
+            isDefault: true,
+          },
+        },
+      },
+      orderBy: [{ kycStatus: "asc" }, { createdAt: "desc" }],
+    }),
+    prisma.payoutRequest.findMany({
+      include: {
+        host: {
+          select: { id: true, name: true, email: true, hostBalance: true },
+        },
+      },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      take: 100,
+    }),
+    prisma.user.findMany({
+      where: { role: { in: [Role.DRIVER, Role.HOST] } },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        accountStatus: true,
+        kycStatus: true,
+        walletBalance: true,
+        hostBalance: true,
+        createdAt: true,
+        _count: {
+          select: { bookings: true, establishments: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    getPlatformConfig(),
+  ]);
 
-  const lotsWithOccupancy = establishments.map((lot) => {
+  const upcomingByLot = new Map<string, number>();
+  for (const b of bookings) {
+    if (b.status === BookingStatus.CONFIRMED && b.startTime > now) {
+      upcomingByLot.set(
+        b.establishment.id,
+        (upcomingByLot.get(b.establishment.id) ?? 0) + 1,
+      );
+    }
+  }
+
+  const establishmentsWithMeta = establishments.map((lot) => {
     const occupiedNow = occupiedMap.get(lot.id) ?? 0;
     return {
       id: lot.id,
+      slug: lot.slug,
       name: lot.name,
       area: lot.area,
+      address: lot.address,
+      lat: lot.lat,
+      lng: lot.lng,
       hourlyRate: lot.hourlyRate,
       motorcycleRate: lot.motorcycleRate,
       totalSlots: lot.totalSlots,
       occupiedNow,
       availableNow: Math.max(0, lot.totalSlots - occupiedNow),
       isActive: lot.isActive,
-      isCovered: lot.isCovered,
+      approvalStatus: lot.approvalStatus,
+      adminNote: lot.adminNote,
+      upcomingConfirmedCount: upcomingByLot.get(lot.id) ?? 0,
+      host: lot.host,
+      totalBookingsCount: lot._count.bookings,
     };
   });
 
-  const normalizedBookings = bookings.map((b) => ({
-    ...b,
-    status: resolveBookingStatus(
-      b.status,
-      b.holdExpiresAt,
-      now,
-      b.isOpenTime,
-      b.startTime,
-    ),
-  }));
-
-  const metrics = {
-    confirmedCount: normalizedBookings.filter(
-      (b) => b.status === BookingStatus.CONFIRMED,
-    ).length,
-    checkedInCount: normalizedBookings.filter(
-      (b) => b.status === BookingStatus.CHECKED_IN,
-    ).length,
-    totalRevenue: paidAggregate._sum.amount ?? 0,
-    totalCapacity: establishments
-      .filter((l) => l.isActive)
-      .reduce((sum, l) => sum + l.totalSlots, 0),
-    totalOccupied: lotsWithOccupancy
-      .filter((l) => l.isActive)
-      .reduce((sum, l) => sum + l.occupiedNow, 0),
-  };
-
-  const serializedBookings = normalizedBookings.map((b) => ({
+  const serializedBookings = bookings.map((b) => ({
     id: b.id,
     referenceCode: b.referenceCode,
     plateNumber: b.plateNumber,
@@ -132,40 +217,92 @@ export default async function AdminPage() {
     endTime: b.endTime ? b.endTime.toISOString() : null,
     hours: b.hours,
     isOpenTime: b.isOpenTime,
-    hourlyRateApplied: b.hourlyRateApplied,
-    depositAmount: b.depositAmount,
     totalAmount: b.totalAmount,
-    checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
-    exitPaymentMethod: b.exitPaymentMethod,
-    status: b.status,
+    commissionRatePercent: b.commissionRatePercent,
+    platformFeeAmount: b.platformFeeAmount,
+    hostNetAmount: b.hostNetAmount,
+    cancelledByRole: b.cancelledByRole,
+    disputeNote: b.disputeNote,
+    status: resolveBookingStatus(
+      b.status,
+      b.holdExpiresAt,
+      now,
+      b.isOpenTime,
+      b.startTime,
+    ),
     user: b.user,
     establishment: b.establishment,
     payment: b.payment,
   }));
 
+  const activeApprovedLots = establishmentsWithMeta.filter(
+    (l) =>
+      l.approvalStatus === EstablishmentApprovalStatus.APPROVED && l.isActive,
+  );
+
+  const metrics = {
+    totalGmv: paidAggregate._sum.amount ?? 0,
+    totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
+    pendingLotsCount: establishmentsWithMeta.filter(
+      (l) => l.approvalStatus === EstablishmentApprovalStatus.PENDING,
+    ).length,
+    pendingKycCount: kycDrivers.filter((d) => d.kycStatus === KycStatus.PENDING)
+      .length,
+    pendingPayoutsCount: payoutRequests.filter(
+      (p) => p.status === PayoutStatus.PENDING,
+    ).length,
+    activeLotsCount: activeApprovedLots.length,
+    totalCapacity: activeApprovedLots.reduce((sum, l) => sum + l.totalSlots, 0),
+    totalOccupied: activeApprovedLots.reduce(
+      (sum, l) => sum + l.occupiedNow,
+      0,
+    ),
+    commissionRatePercent: config.commissionRatePercent,
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
-      <main className="flex-1">
+      <main className="flex-1 pb-24 md:pb-12">
         <div className="bg-[#0B0B0D] px-4 py-8 text-white sm:px-6">
           <div className="mx-auto max-w-7xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
-              Partner Operations
+              Platform Governance
             </span>
             <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Establishment & Admin Dashboard
+              SanPark Admin Governance Dashboard
             </h1>
             <p className="mt-1 text-sm text-zinc-400 sm:text-base">
-              Manage incoming reservations, check in arriving vehicles, and update lot rates or slot capacity across the Philippines.
+              Approve parking listings, verify driver KYC documents, resolve booking disputes, process host payouts, and manage platform commission.
             </p>
           </div>
         </div>
 
         <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
           <AdminDashboardClient
-            metrics={metrics}
+            initialMetrics={metrics}
+            initialEstablishments={establishmentsWithMeta}
+            initialKycDrivers={kycDrivers.map((d) => ({
+              ...d,
+              documentsSubmittedAt: d.documentsSubmittedAt
+                ? d.documentsSubmittedAt.toISOString()
+                : null,
+              kycReviewedAt: d.kycReviewedAt
+                ? d.kycReviewedAt.toISOString()
+                : null,
+            }))}
             initialBookings={serializedBookings}
-            initialLots={lotsWithOccupancy}
+            initialPayouts={payoutRequests.map((p) => ({
+              ...p,
+              processedAt: p.processedAt ? p.processedAt.toISOString() : null,
+              createdAt: p.createdAt.toISOString(),
+              updatedAt: p.updatedAt.toISOString(),
+            }))}
+            initialUsers={users.map((u) => ({
+              ...u,
+              role: u.role as "DRIVER" | "HOST",
+              createdAt: u.createdAt.toISOString(),
+            }))}
           />
         </div>
       </main>

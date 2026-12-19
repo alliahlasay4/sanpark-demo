@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -15,6 +16,12 @@ export default async function BookingsPage() {
   const user = await getSessionUser();
   if (!user) {
     redirect("/login?next=/bookings");
+  }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
   }
 
   scheduleExpireStaleHolds();

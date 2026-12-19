@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarCheck, ChevronDown, Home, LogOut, MapPin, Settings, ShieldCheck, User, Wallet } from "lucide-react";
+import { Building2, CalendarCheck, ChevronDown, Home, LogOut, MapPin, Settings, ShieldCheck, User, Wallet } from "lucide-react";
 import { formatPeso } from "@/lib/format";
 import { clearOfflinePasses } from "@/lib/offline-passes";
 
@@ -11,7 +11,7 @@ interface NavbarUser {
   id: string;
   name: string;
   email: string;
-  role: "DRIVER" | "ADMIN";
+  role: "DRIVER" | "HOST" | "ADMIN";
   walletBalance: number;
 }
 
@@ -73,10 +73,17 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
           <span>Find Parking</span>
         </Link>
 
-        {user && (
+        {user?.role === "DRIVER" && (
           <Link href="/bookings" className={linkClass("/bookings")}>
             <CalendarCheck className="h-4 w-4 text-[#FE181A]" />
             <span>My Bookings</span>
+          </Link>
+        )}
+
+        {user?.role === "HOST" && (
+          <Link href="/host" className={linkClass("/host")}>
+            <Building2 className="h-4 w-4 text-[#FE181A]" />
+            <span>Host Dashboard</span>
           </Link>
         )}
 
@@ -91,14 +98,16 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
       <div className="hidden md:flex items-center gap-2.5">
         {user ? (
           <>
-            <Link
-              href="/wallet"
-              className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:border-[#FE181A] hover:bg-white/14"
-              title="SanPark Wallet"
-            >
-              <Wallet className="h-3.5 w-3.5 text-[#FE181A]" />
-              <span>{formatPeso(user.walletBalance)}</span>
-            </Link>
+            {user.role === "DRIVER" && (
+              <Link
+                href="/wallet"
+                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 font-mono text-xs font-bold text-white transition hover:border-[#FE181A] hover:bg-white/14"
+                title="SanPark Wallet"
+              >
+                <Wallet className="h-3.5 w-3.5 text-[#FE181A]" />
+                <span>{formatPeso(user.walletBalance)}</span>
+              </Link>
+            )}
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
@@ -109,6 +118,11 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
               >
                 <User className="h-4 w-4 text-[#FE181A]" />
                 <span className="font-semibold text-white">{user.name}</span>
+                {user.role === "HOST" && (
+                  <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    Host
+                  </span>
+                )}
                 {user.role === "ADMIN" && (
                   <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                     Admin
@@ -126,15 +140,17 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
                   role="menu"
                   className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-[#0B0B0D] shadow-xl"
                 >
-                  <Link
-                    href="/profile"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] transition hover:bg-[#F5F5F7]"
-                  >
-                    <User className="h-4 w-4 text-[#FE181A]" />
-                    <span>Profile &amp; Vehicles</span>
-                  </Link>
+                  {user.role === "DRIVER" && (
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] transition hover:bg-[#F5F5F7]"
+                    >
+                      <User className="h-4 w-4 text-[#FE181A]" />
+                      <span>Profile &amp; Vehicles</span>
+                    </Link>
+                  )}
                   <Link
                     href="/settings"
                     role="menuitem"
@@ -190,6 +206,14 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Admin</span>
+            </Link>
+          ) : user.role === "HOST" ? (
+            <Link
+              href="/host"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FE181A] px-3 py-1 text-xs font-bold text-white"
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              <span>Host</span>
             </Link>
           ) : (
             <Link

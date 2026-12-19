@@ -177,6 +177,7 @@ function DocumentUploadField({
 
 export function RegisterForm() {
   const router = useRouter();
+  const [accountRole, setAccountRole] = useState<"DRIVER" | "HOST">("DRIVER");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -228,6 +229,35 @@ export function RegisterForm() {
     e.preventDefault();
     setError(null);
 
+    if (accountRole === "HOST") {
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role: "HOST",
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            password,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Could not create host account.");
+          setSubmitting(false);
+          return;
+        }
+        router.push("/host");
+        router.refresh();
+      } catch {
+        setError("Network error while creating host account.");
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!resolvedVehicleDetails) {
       setError("Please select or enter your vehicle make and model.");
       return;
@@ -253,6 +283,7 @@ export function RegisterForm() {
 
     try {
       const formData = new FormData();
+      formData.append("role", "DRIVER");
       formData.append("name", name.trim());
       formData.append("email", email.trim());
       formData.append("phone", phone.trim());
@@ -351,19 +382,63 @@ export function RegisterForm() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D]">
-                Create your SanPark account
+                {accountRole === "HOST"
+                  ? "Become a SanPark Host"
+                  : "Create your SanPark account"}
               </h1>
               <p className="mt-1 text-sm text-zinc-500">
-                Complete your driver profile, vehicle info, and documents in one step.
+                {accountRole === "HOST"
+                  ? "List your parking space, check drivers in with QR, and track payouts."
+                  : "Complete your driver profile, vehicle info, and documents in one step."}
               </p>
             </div>
             <span className="hidden shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-600 sm:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5 text-[#FE181A]" />
-              1-Step Sign-Up
+              {accountRole === "HOST" ? "Host Account" : "1-Step Sign-Up"}
             </span>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {/* Account Role Toggle */}
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl bg-[#F5F5F7] p-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setAccountRole("DRIVER");
+                setError(null);
+              }}
+              aria-pressed={accountRole === "DRIVER"}
+              className={`min-h-[42px] cursor-pointer rounded-xl px-3 text-sm font-bold transition ${
+                accountRole === "DRIVER"
+                  ? "bg-[#0B0B0D] text-white shadow-sm"
+                  : "text-zinc-600 hover:text-[#0B0B0D]"
+              }`}
+            >
+              Driver
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAccountRole("HOST");
+                setError(null);
+              }}
+              aria-pressed={accountRole === "HOST"}
+              className={`min-h-[42px] cursor-pointer rounded-xl px-3 text-sm font-bold transition ${
+                accountRole === "HOST"
+                  ? "bg-[#FE181A] text-white shadow-sm"
+                  : "text-zinc-600 hover:text-[#0B0B0D]"
+              }`}
+            >
+              Parking Host
+            </button>
+          </div>
+
+          {accountRole === "HOST" && (
+            <div className="mt-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-600">
+              Host accounts are dedicated to managing parking listings, QR gate check-ins, and payouts. Each lot you submit goes through quick Admin approval before going live.
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
             {/* Section 1: Account Details */}
             <div className="space-y-3.5">
               <p className="text-[11px] font-extrabold uppercase tracking-widest text-zinc-400">
@@ -445,7 +520,9 @@ export function RegisterForm() {
               </label>
             </div>
 
-            {/* Section 2: Vehicle & License */}
+            {/* Section 2: Vehicle & License (Driver only) */}
+            {accountRole === "DRIVER" && (
+            <>
             <div className="space-y-3.5 border-t border-zinc-100 pt-4">
               <p className="text-[11px] font-extrabold uppercase tracking-widest text-zinc-400">
                 2. Vehicle &amp; Driver&apos;s License
@@ -676,6 +753,8 @@ export function RegisterForm() {
                 onValidationError={setError}
               />
             </div>
+            </>
+            )}
 
             {error && (
               <div

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Role } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth";
 import { verifyCheckoutForBooking } from "@/lib/payments";
 import { Navbar } from "@/components/Navbar";
@@ -15,6 +16,12 @@ export default async function CheckoutReturnPage({
   const user = await getSessionUser();
   if (!user) {
     redirect("/login");
+  }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
   }
 
   const { bookingId } = await params;

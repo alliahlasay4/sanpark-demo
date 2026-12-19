@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { BookingStatus, WalletTransactionType } from "@prisma/client";
+import {
+  BookingStatus,
+  PaymentStatus,
+  WalletTransactionType,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireHost } from "@/lib/auth";
 import { calculateOpenTimeBilling } from "@/lib/format";
+import { settleBookingToHostTx } from "@/lib/settlement";
 
 const checkoutSchema = z.object({
   paymentMethod: z
@@ -16,7 +21,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireAdmin();
+    const host = await requireHost();
     const { id } = await context.params;
 
     const rawBody = await request.json().catch(() => ({}));
@@ -36,12 +41,17 @@ export async function POST(
         where: { id },
         include: {
           user: { select: { id: true, walletBalance: true } },
+          establishment: { select: { hostId: true, name: true } },
           payment: true,
         },
       });
 
       if (!booking) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (booking.establishment.hostId !== host.id) {
+        throw new Error("FORBIDDEN_LOT");
       }
 
       if (booking.status !== BookingStatus.CHECKED_IN) {
@@ -51,6 +61,10 @@ export async function POST(
       let finalHours = booking.hours;
       let finalAmount = booking.totalAmount;
       let balanceDue = 0;
+      let collectedByPlatform =
+        booking.payment?.status === PaymentStatus.PAID
+          ? booking.payment.amount
+          : 0;
 
       if (booking.isOpenTime) {
         const billing = calculateOpenTimeBilling(
@@ -63,14 +77,27 @@ export async function POST(
         finalAmount = billing.totalAmount;
         balanceDue = billing.balanceDue;
 
+        const initialDepositPaid =
+          booking.payment?.status === PaymentStatus.PAID
+            ? booking.depositAmount
+            : 0;
+
         if (balanceDue > 0 && paymentMethod === "WALLET") {
-          if (booking.user.walletBalance < balanceDue) {
+          // Atomic balance guard prevents concurrent double-spending
+          const debited = await tx.user.updateMany({
+            where: {
+              id: booking.user.id,
+              walletBalance: { gte: balanceDue },
+            },
+            data: { walletBalance: { decrement: balanceDue } },
+          });
+
+          if (debited.count === 0) {
             throw new Error("INSUFFICIENT_WALLET_BALANCE");
           }
 
-          const updatedUser = await tx.user.update({
+          const updatedDriver = await tx.user.findUnique({
             where: { id: booking.user.id },
-            data: { walletBalance: { decrement: balanceDue } },
             select: { walletBalance: true },
           });
 
@@ -79,11 +106,19 @@ export async function POST(
               userId: booking.user.id,
               type: WalletTransactionType.BOOKING_PAYMENT,
               amount: -balanceDue,
-              balanceAfter: updatedUser.walletBalance,
+              balanceAfter: updatedDriver?.walletBalance ?? 0,
               description: `Open Time exit balance (${booking.referenceCode})`,
               referenceCode: booking.referenceCode,
             },
           });
+
+          collectedByPlatform = initialDepositPaid + balanceDue;
+        } else if (balanceDue > 0) {
+          // Collected directly by host at the gate
+          collectedByPlatform = initialDepositPaid;
+        } else {
+          collectedByPlatform =
+            booking.payment?.status === PaymentStatus.PAID ? finalAmount : 0;
         }
 
         if (booking.payment && balanceDue > 0) {
@@ -107,9 +142,30 @@ export async function POST(
         },
       });
 
+      const settlement = await settleBookingToHostTx(tx, booking, {
+        finalTotalAmount: finalAmount,
+        collectedByPlatform,
+        descriptionSuffix:
+          booking.isOpenTime && balanceDue > 0
+            ? paymentMethod === "WALLET"
+              ? "Exit paid via Wallet"
+              : `Exit ₱${balanceDue} collected at gate (${paymentMethod})`
+            : undefined,
+        now,
+      });
+
       return {
-        booking: updatedBooking,
+        booking: {
+          ...updatedBooking,
+          platformFeeAmount: settlement.alreadySettled
+            ? updatedBooking.platformFeeAmount
+            : settlement.platformFeeAmount,
+          hostNetAmount: settlement.alreadySettled
+            ? updatedBooking.hostNetAmount
+            : settlement.hostNetAmount,
+        },
         balanceDue,
+        settlement,
       };
     });
 
@@ -119,9 +175,9 @@ export async function POST(
       if (err.message === "UNAUTHORIZED") {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
       }
-      if (err.message === "FORBIDDEN") {
+      if (err.message === "FORBIDDEN" || err.message === "FORBIDDEN_LOT") {
         return NextResponse.json(
-          { error: "Admin access required." },
+          { error: "You can only check out reservations at your own lots." },
           { status: 403 },
         );
       }
@@ -147,7 +203,7 @@ export async function POST(
         );
       }
     }
-    console.error("POST /api/admin/bookings/[id]/checkout error:", err);
+    console.error("POST /api/host/bookings/[id]/checkout error:", err);
     return NextResponse.json(
       { error: "Could not check out booking." },
       { status: 500 },

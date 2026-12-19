@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { isEstablishmentPubliclyBookable } from "@/lib/platform";
 import {
   getAvailableSlots,
   scheduleExpireStaleHolds,
@@ -18,13 +21,33 @@ export async function GET(
     const timeStr = searchParams.get("time");
     const hoursParam = searchParams.get("hours");
 
-    const lot = await prisma.establishment.findFirst({
-      where: {
-        OR: [{ id }, { slug: id }],
-      },
-    });
+    const [lot, user] = await Promise.all([
+      prisma.establishment.findFirst({
+        where: {
+          OR: [{ id }, { slug: id }],
+        },
+        include: {
+          host: {
+            select: { id: true, name: true, accountStatus: true },
+          },
+        },
+      }),
+      getSessionUser(),
+    ]);
 
     if (!lot) {
+      return NextResponse.json(
+        { error: "Parking establishment not found." },
+        { status: 404 },
+      );
+    }
+
+    const isBookable = isEstablishmentPubliclyBookable(lot);
+    const canPreviewUnpublished =
+      user?.role === Role.ADMIN ||
+      (user?.role === Role.HOST && lot.hostId === user.id);
+
+    if (!isBookable && !canPreviewUnpublished) {
       return NextResponse.json(
         { error: "Parking establishment not found." },
         { status: 404 },
@@ -41,6 +64,7 @@ export async function GET(
     return NextResponse.json({
       establishment: {
         ...lot,
+        isBookable,
         availableSlots,
       },
       window: {

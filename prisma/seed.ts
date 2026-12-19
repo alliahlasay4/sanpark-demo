@@ -1,5 +1,8 @@
 import {
+  AccountStatus,
   BookingStatus,
+  EstablishmentApprovalStatus,
+  KycStatus,
   PaymentMethod,
   PaymentProvider,
   PaymentStatus,
@@ -155,15 +158,17 @@ const ESTABLISHMENTS = [
 async function main() {
   console.log("Seeding SanPark database...");
 
-  for (const lot of ESTABLISHMENTS) {
-    await prisma.establishment.upsert({
-      where: { slug: lot.slug },
-      update: lot,
-      create: lot,
-    });
-  }
+  await prisma.platformConfig.upsert({
+    where: { id: "default" },
+    update: {},
+    create: {
+      id: "default",
+      commissionRatePercent: 10,
+    },
+  });
 
   const driverPasswordHash = await bcrypt.hash("Driver123!", 10);
+  const hostPasswordHash = await bcrypt.hash("Host123!", 10);
   const adminPasswordHash = await bcrypt.hash("Admin123!", 10);
 
   const driver = await prisma.user.upsert({
@@ -173,6 +178,10 @@ async function main() {
       phone: "0917 555 0142",
       passwordHash: driverPasswordHash,
       role: Role.DRIVER,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+      kycReviewedAt: new Date(),
+      kycRejectionReason: null,
       defaultPlateNumber: "NAA 4821",
     },
     create: {
@@ -181,7 +190,54 @@ async function main() {
       phone: "0917 555 0142",
       passwordHash: driverPasswordHash,
       role: Role.DRIVER,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+      kycReviewedAt: new Date(),
       defaultPlateNumber: "NAA 4821",
+    },
+  });
+
+  const host1 = await prisma.user.upsert({
+    where: { email: "host@sanpark.ph" },
+    update: {
+      name: "Carlos Mendoza",
+      phone: "0917 555 0161",
+      passwordHash: hostPasswordHash,
+      role: Role.HOST,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+      defaultPlateNumber: null,
+    },
+    create: {
+      name: "Carlos Mendoza",
+      email: "host@sanpark.ph",
+      phone: "0917 555 0161",
+      passwordHash: hostPasswordHash,
+      role: Role.HOST,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+    },
+  });
+
+  const host2 = await prisma.user.upsert({
+    where: { email: "host2@sanpark.ph" },
+    update: {
+      name: "Liza Bautista",
+      phone: "0917 555 0162",
+      passwordHash: hostPasswordHash,
+      role: Role.HOST,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
+      defaultPlateNumber: null,
+    },
+    create: {
+      name: "Liza Bautista",
+      email: "host2@sanpark.ph",
+      phone: "0917 555 0162",
+      passwordHash: hostPasswordHash,
+      role: Role.HOST,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
     },
   });
 
@@ -192,6 +248,8 @@ async function main() {
       phone: "0917 555 0199",
       passwordHash: adminPasswordHash,
       role: Role.ADMIN,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
       defaultPlateNumber: null,
     },
     create: {
@@ -200,8 +258,32 @@ async function main() {
       phone: "0917 555 0199",
       passwordHash: adminPasswordHash,
       role: Role.ADMIN,
+      accountStatus: AccountStatus.ACTIVE,
+      kycStatus: KycStatus.VERIFIED,
     },
   });
+
+  const host2Slugs = new Set([
+    "agora-commercial-complex-lot",
+    "j-ruiz-station-park-and-ride",
+  ]);
+
+  for (const lot of ESTABLISHMENTS) {
+    const ownerId = host2Slugs.has(lot.slug) ? host2.id : host1.id;
+    await prisma.establishment.upsert({
+      where: { slug: lot.slug },
+      update: {
+        ...lot,
+        hostId: ownerId,
+        approvalStatus: EstablishmentApprovalStatus.APPROVED,
+      },
+      create: {
+        ...lot,
+        hostId: ownerId,
+        approvalStatus: EstablishmentApprovalStatus.APPROVED,
+      },
+    });
+  }
 
   const santolanLot = await prisma.establishment.findUnique({
     where: { slug: "santolan-town-plaza-parking" },
@@ -224,6 +306,7 @@ async function main() {
         hours: 2,
         hourlyRateApplied: santolanLot.hourlyRate,
         totalAmount: santolanLot.hourlyRate * 2,
+        commissionRatePercent: 10,
         status: BookingStatus.CONFIRMED,
       },
       create: {
@@ -237,6 +320,7 @@ async function main() {
         hours: 2,
         hourlyRateApplied: santolanLot.hourlyRate,
         totalAmount: santolanLot.hourlyRate * 2,
+        commissionRatePercent: 10,
         status: BookingStatus.CONFIRMED,
       },
     });

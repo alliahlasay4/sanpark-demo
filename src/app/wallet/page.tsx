@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Role } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
@@ -11,6 +12,12 @@ export default async function WalletPage() {
   const user = await getSessionUser();
   if (!user) {
     redirect("/login?next=/wallet");
+  }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
   }
 
   const transactions = await prisma.walletTransaction.findMany({

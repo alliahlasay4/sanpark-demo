@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
 import { validateUploadedDocument } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
 
@@ -17,7 +17,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const { id } = await context.params;
 
     const target = await prisma.vehicle.findUnique({ where: { id } });
@@ -74,8 +74,16 @@ export async function PATCH(
 
     return NextResponse.json({ vehicle: updated });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("PATCH /api/profile/vehicles/[id] error:", err);
     return NextResponse.json(
@@ -90,7 +98,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const { id } = await context.params;
 
     const target = await prisma.vehicle.findUnique({ where: { id } });
@@ -132,8 +140,16 @@ export async function DELETE(
 
     return NextResponse.json({ deletedId: id });
   } catch (err) {
-    if (err instanceof Error && err.message === "UNAUTHORIZED") {
-      return NextResponse.json({ error: "Please log in." }, { status: 401 });
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
+      }
     }
     console.error("DELETE /api/profile/vehicles/[id] error:", err);
     return NextResponse.json(

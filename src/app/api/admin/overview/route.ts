@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
-import { BookingStatus, PaymentStatus } from "@prisma/client";
+import {
+  BookingStatus,
+  EstablishmentApprovalStatus,
+  KycStatus,
+  PaymentStatus,
+  PayoutStatus,
+  Role,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { getPlatformConfig } from "@/lib/platform";
 import {
   getOccupiedSlotCounts,
   resolveBookingStatus,
@@ -16,50 +24,170 @@ export async function GET() {
     const now = new Date();
     const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
 
-    const [bookings, establishments, paidAggregate, occupiedMap] =
-      await Promise.all([
-        prisma.booking.findMany({
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-                phone: true,
-                vehicleDetails: true,
-                licenseNumber: true,
-                orcrDocumentName: true,
-                driversLicenseName: true,
-                vehicles: {
-                  select: {
-                    id: true,
-                    plateNumber: true,
-                    orcrDocumentName: true,
-                    isDefault: true,
-                  },
-                },
-              },
+    const [
+      bookings,
+      establishments,
+      paidAggregate,
+      commissionAggregate,
+      occupiedMap,
+      kycDrivers,
+      payoutRequests,
+      users,
+      config,
+    ] = await Promise.all([
+      prisma.booking.findMany({
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              kycStatus: true,
             },
-            establishment: { select: { id: true, name: true, area: true } },
-            payment: true,
           },
-          orderBy: { createdAt: "desc" },
-          take: 100,
-        }),
-        prisma.establishment.findMany({
-          orderBy: { name: "asc" },
-        }),
-        prisma.payment.aggregate({
-          where: { status: PaymentStatus.PAID },
-          _sum: { amount: true },
-        }),
-        getOccupiedSlotCounts(now, oneHourLater),
-      ]);
+          establishment: {
+            select: {
+              id: true,
+              name: true,
+              area: true,
+              host: { select: { id: true, name: true, email: true } },
+            },
+          },
+          payment: {
+            select: { status: true, method: true, amount: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 150,
+      }),
+      prisma.establishment.findMany({
+        include: {
+          host: {
+            select: { id: true, name: true, email: true, accountStatus: true },
+          },
+          _count: {
+            select: { bookings: true },
+          },
+        },
+        orderBy: [{ approvalStatus: "asc" }, { createdAt: "desc" }],
+      }),
+      prisma.payment.aggregate({
+        where: { status: PaymentStatus.PAID },
+        _sum: { amount: true },
+      }),
+      prisma.booking.aggregate({
+        where: { settledToHostAt: { not: null } },
+        _sum: { platformFeeAmount: true },
+      }),
+      getOccupiedSlotCounts(now, oneHourLater),
+      prisma.user.findMany({
+        where: { role: Role.DRIVER },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          licenseNumber: true,
+          orcrDocumentName: true,
+          driversLicenseName: true,
+          documentsSubmittedAt: true,
+          kycStatus: true,
+          kycReviewedAt: true,
+          kycRejectionReason: true,
+          accountStatus: true,
+          vehicles: {
+            select: {
+              id: true,
+              vehicleType: true,
+              details: true,
+              plateNumber: true,
+              orcrDocumentName: true,
+              isDefault: true,
+            },
+          },
+        },
+        orderBy: [{ kycStatus: "asc" }, { createdAt: "desc" }],
+      }),
+      prisma.payoutRequest.findMany({
+        include: {
+          host: {
+            select: { id: true, name: true, email: true, hostBalance: true },
+          },
+        },
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        take: 100,
+      }),
+      prisma.user.findMany({
+        where: { role: { in: [Role.DRIVER, Role.HOST] } },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          role: true,
+          accountStatus: true,
+          kycStatus: true,
+          walletBalance: true,
+          hostBalance: true,
+          createdAt: true,
+          _count: {
+            select: { bookings: true, establishments: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      getPlatformConfig(),
+    ]);
+
+    const upcomingByLot = new Map<string, number>();
+    for (const b of bookings) {
+      if (b.status === BookingStatus.CONFIRMED && b.startTime > now) {
+        upcomingByLot.set(
+          b.establishment.id,
+          (upcomingByLot.get(b.establishment.id) ?? 0) + 1,
+        );
+      }
+    }
+
+    const establishmentsWithMeta = establishments.map((lot) => {
+      const occupiedNow = occupiedMap.get(lot.id) ?? 0;
+      return {
+        id: lot.id,
+        slug: lot.slug,
+        name: lot.name,
+        area: lot.area,
+        address: lot.address,
+        lat: lot.lat,
+        lng: lot.lng,
+        hourlyRate: lot.hourlyRate,
+        motorcycleRate: lot.motorcycleRate,
+        totalSlots: lot.totalSlots,
+        occupiedNow,
+        availableNow: Math.max(0, lot.totalSlots - occupiedNow),
+        isActive: lot.isActive,
+        approvalStatus: lot.approvalStatus,
+        adminNote: lot.adminNote,
+        upcomingConfirmedCount: upcomingByLot.get(lot.id) ?? 0,
+        host: lot.host,
+        totalBookingsCount: lot._count.bookings,
+      };
+    });
 
     const normalizedBookings = bookings.map((b) => ({
-      ...b,
+      id: b.id,
+      referenceCode: b.referenceCode,
+      plateNumber: b.plateNumber,
+      vehicleType: b.vehicleType,
+      startTime: b.startTime.toISOString(),
       endTime: b.endTime ? b.endTime.toISOString() : null,
-      checkedOutAt: b.checkedOutAt ? b.checkedOutAt.toISOString() : null,
+      hours: b.hours,
+      isOpenTime: b.isOpenTime,
+      totalAmount: b.totalAmount,
+      commissionRatePercent: b.commissionRatePercent,
+      platformFeeAmount: b.platformFeeAmount,
+      hostNetAmount: b.hostNetAmount,
+      cancelledByRole: b.cancelledByRole,
+      disputeNote: b.disputeNote,
       status: resolveBookingStatus(
         b.status,
         b.holdExpiresAt,
@@ -67,41 +195,61 @@ export async function GET() {
         b.isOpenTime,
         b.startTime,
       ),
+      user: b.user,
+      establishment: b.establishment,
+      payment: b.payment,
     }));
 
-    const establishmentsWithOccupancy = establishments.map((lot) => {
-      const occupiedNow = occupiedMap.get(lot.id) ?? 0;
-      return {
-        ...lot,
-        occupiedNow,
-        availableNow: Math.max(0, lot.totalSlots - occupiedNow),
-      };
-    });
+    const activeApprovedLots = establishmentsWithMeta.filter(
+      (l) =>
+        l.approvalStatus === EstablishmentApprovalStatus.APPROVED && l.isActive,
+    );
 
-    const confirmedCount = normalizedBookings.filter(
-      (b) => b.status === BookingStatus.CONFIRMED,
-    ).length;
-    const checkedInCount = normalizedBookings.filter(
-      (b) => b.status === BookingStatus.CHECKED_IN,
-    ).length;
-    const totalRevenue = paidAggregate._sum.amount ?? 0;
-    const totalCapacity = establishments
-      .filter((l) => l.isActive)
-      .reduce((sum, l) => sum + l.totalSlots, 0);
-    const totalOccupied = establishmentsWithOccupancy
-      .filter((l) => l.isActive)
-      .reduce((sum, l) => sum + l.occupiedNow, 0);
+    const metrics = {
+      totalGmv: paidAggregate._sum.amount ?? 0,
+      totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
+      pendingLotsCount: establishmentsWithMeta.filter(
+        (l) => l.approvalStatus === EstablishmentApprovalStatus.PENDING,
+      ).length,
+      pendingKycCount: kycDrivers.filter(
+        (d) => d.kycStatus === KycStatus.PENDING,
+      ).length,
+      pendingPayoutsCount: payoutRequests.filter(
+        (p) => p.status === PayoutStatus.PENDING,
+      ).length,
+      activeLotsCount: activeApprovedLots.length,
+      totalCapacity: activeApprovedLots.reduce(
+        (sum, l) => sum + l.totalSlots,
+        0,
+      ),
+      totalOccupied: activeApprovedLots.reduce(
+        (sum, l) => sum + l.occupiedNow,
+        0,
+      ),
+      commissionRatePercent: config.commissionRatePercent,
+    };
 
     return NextResponse.json({
-      metrics: {
-        confirmedCount,
-        checkedInCount,
-        totalRevenue,
-        totalCapacity,
-        totalOccupied,
-      },
+      metrics,
+      establishments: establishmentsWithMeta,
+      kycDrivers: kycDrivers.map((d) => ({
+        ...d,
+        documentsSubmittedAt: d.documentsSubmittedAt
+          ? d.documentsSubmittedAt.toISOString()
+          : null,
+        kycReviewedAt: d.kycReviewedAt ? d.kycReviewedAt.toISOString() : null,
+      })),
       bookings: normalizedBookings,
-      establishments: establishmentsWithOccupancy,
+      payoutRequests: payoutRequests.map((p) => ({
+        ...p,
+        processedAt: p.processedAt ? p.processedAt.toISOString() : null,
+        createdAt: p.createdAt.toISOString(),
+        updatedAt: p.updatedAt.toISOString(),
+      })),
+      users: users.map((u) => ({
+        ...u,
+        createdAt: u.createdAt.toISOString(),
+      })),
     });
   } catch (err) {
     if (err instanceof Error) {
@@ -109,7 +257,10 @@ export async function GET() {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
       }
       if (err.message === "FORBIDDEN") {
-        return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+        return NextResponse.json(
+          { error: "Admin access required." },
+          { status: 403 },
+        );
       }
     }
     console.error("GET /api/admin/overview error:", err);

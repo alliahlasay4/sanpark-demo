@@ -64,7 +64,7 @@ interface HomeDiscoveryClientProps {
   showVehicleToggle?: boolean;
   sessionUser: {
     name: string;
-    role: "DRIVER" | "ADMIN";
+    role: "DRIVER" | "HOST" | "ADMIN";
   } | null;
   activeBooking: ActiveBookingPreview | null;
   activeBookings: DashboardBooking[];
@@ -104,6 +104,7 @@ export function HomeDiscoveryClient({
   const trackRef = useRef<HTMLDivElement>(null);
 
   const isDriver = sessionUser?.role === "DRIVER";
+  const isHost = sessionUser?.role === "HOST";
   const isAdmin = sessionUser?.role === "ADMIN";
   const firstName = sessionUser?.name.trim().split(/\s+/)[0] ?? "";
 
@@ -235,13 +236,25 @@ export function HomeDiscoveryClient({
               {isAdmin ? (
                 <>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#FE181A]">
-                    Partner Operations
+                    Platform Governance
                   </p>
                   <h1 className="mt-1.5 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
                     Welcome back, <span className="text-[#FE181A]">{firstName}</span>
                   </h1>
                   <p className="mt-2.5 max-w-xl text-sm text-zinc-300 sm:text-lg">
-                    Monitor live slot capacity across partner lots, inspect hourly rates, or jump straight into check-ins and bookings.
+                    Review parking lot approvals, verify driver KYC documents, resolve disputes, and manage host payouts across SanPark.
+                  </p>
+                </>
+              ) : isHost ? (
+                <>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#FE181A]">
+                    Host Operations
+                  </p>
+                  <h1 className="mt-1.5 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+                    Welcome back, <span className="text-[#FE181A]">{firstName}</span>
+                  </h1>
+                  <p className="mt-2.5 max-w-xl text-sm text-zinc-300 sm:text-lg">
+                    Manage your parking listings, scan QR gate passes for arriving drivers, and track your earnings and payouts.
                   </p>
                 </>
               ) : isDriver ? (
@@ -505,7 +518,7 @@ export function HomeDiscoveryClient({
         </div>
       </section>
 
-      {/* Mobile Quick Shortcut for Signed-In Admin or Driver with Active Pass */}
+      {/* Mobile Quick Shortcut for Signed-In Admin, Host, or Driver with Active Pass */}
       {isAdmin && (
         <section className="mx-auto max-w-7xl px-4 pt-4 md:hidden">
           <Link
@@ -514,10 +527,32 @@ export function HomeDiscoveryClient({
           >
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
-                Partner Operations
+                Platform Governance
               </p>
               <p className="text-sm font-bold text-[#0B0B0D]">
                 {adminMetrics.totalOpen} of {adminMetrics.totalCapacity} slots open
+              </p>
+            </div>
+            <span className="inline-flex h-9 items-center gap-1 rounded-full bg-[#0B0B0D] px-3.5 text-xs font-bold text-white">
+              Dashboard
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </Link>
+        </section>
+      )}
+
+      {isHost && (
+        <section className="mx-auto max-w-7xl px-4 pt-4 md:hidden">
+          <Link
+            href="/host"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm"
+          >
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
+                Host Operations
+              </p>
+              <p className="text-sm font-bold text-[#0B0B0D]">
+                Open Gate Scanner &amp; Listings
               </p>
             </div>
             <span className="inline-flex h-9 items-center gap-1 rounded-full bg-[#0B0B0D] px-3.5 text-xs font-bold text-white">

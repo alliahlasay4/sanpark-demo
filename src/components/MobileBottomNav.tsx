@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Building2,
   ChevronsRight,
   Home,
   LogOut,
@@ -23,7 +24,7 @@ interface MobileBottomNavProps {
     id: string;
     name: string;
     email: string;
-    role: "DRIVER" | "ADMIN";
+    role: "DRIVER" | "HOST" | "ADMIN";
     walletBalance: number;
   } | null;
 }
@@ -45,6 +46,7 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings") ||
     pathname.startsWith("/wallet") ||
+    pathname.startsWith("/host") ||
     pathname.startsWith("/admin");
 
   // Safari fallback for declarative closedby="any" light dismiss
@@ -195,6 +197,11 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
                   >
                     {user.name}
                   </h1>
+                  {user.role === "HOST" && (
+                    <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                      Host
+                    </span>
+                  )}
                   {user.role === "ADMIN" && (
                     <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                       Admin
@@ -216,56 +223,62 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
           </div>
 
           <div className="mt-4 flex flex-col gap-2.5">
-            <Link
-              href="/wallet"
-              onClick={() => dialogRef.current?.close()}
-              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-            >
-              <span className="flex items-center gap-3">
-                <Wallet className="h-5 w-5 text-[#FE181A]" />
-                <span>SanPark Wallet</span>
-              </span>
-              <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-[#0B0B0D]">
-                {formatPeso(user.walletBalance)}
+            {user.role === "DRIVER" && (
+              <>
+                <Link
+                  href="/wallet"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Wallet className="h-5 w-5 text-[#FE181A]" />
+                    <span>SanPark Wallet</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-[#0B0B0D]">
+                    {formatPeso(user.walletBalance)}
+                    <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                  </span>
+                </Link>
+
+                <Link
+                  href="/profile"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <User className="h-5 w-5 text-[#FE181A]" />
+                    <span>Profile &amp; Vehicles</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+
+                <Link
+                  href="/bookings"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Ticket className="h-5 w-5 text-[#FE181A]" />
+                    <span>My Parking Passes</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+              </>
+            )}
+
+            {user.role === "HOST" && (
+              <Link
+                href="/host"
+                onClick={() => dialogRef.current?.close()}
+                className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+              >
+                <span className="flex items-center gap-3">
+                  <Building2 className="h-5 w-5 text-[#FE181A]" />
+                  <span>Host Dashboard</span>
+                </span>
                 <ChevronsRight className="h-5 w-5 text-zinc-400" />
-              </span>
-            </Link>
-
-            <Link
-              href="/profile"
-              onClick={() => dialogRef.current?.close()}
-              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-            >
-              <span className="flex items-center gap-3">
-                <User className="h-5 w-5 text-[#FE181A]" />
-                <span>Profile &amp; Vehicles</span>
-              </span>
-              <ChevronsRight className="h-5 w-5 text-zinc-400" />
-            </Link>
-
-            <Link
-              href="/settings"
-              onClick={() => dialogRef.current?.close()}
-              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-            >
-              <span className="flex items-center gap-3">
-                <Settings className="h-5 w-5 text-[#FE181A]" />
-                <span>Account Settings</span>
-              </span>
-              <ChevronsRight className="h-5 w-5 text-zinc-400" />
-            </Link>
-
-            <Link
-              href="/bookings"
-              onClick={() => dialogRef.current?.close()}
-              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-            >
-              <span className="flex items-center gap-3">
-                <Ticket className="h-5 w-5 text-[#FE181A]" />
-                <span>My Parking Passes</span>
-              </span>
-              <ChevronsRight className="h-5 w-5 text-zinc-400" />
-            </Link>
+              </Link>
+            )}
 
             {user.role === "ADMIN" && (
               <Link
@@ -280,6 +293,18 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
                 <ChevronsRight className="h-5 w-5 text-zinc-400" />
               </Link>
             )}
+
+            <Link
+              href="/settings"
+              onClick={() => dialogRef.current?.close()}
+              className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+            >
+              <span className="flex items-center gap-3">
+                <Settings className="h-5 w-5 text-[#FE181A]" />
+                <span>Account Settings</span>
+              </span>
+              <ChevronsRight className="h-5 w-5 text-zinc-400" />
+            </Link>
 
             <button
               type="button"

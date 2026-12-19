@@ -10,8 +10,10 @@ import {
   Umbrella,
   Users,
 } from "lucide-react";
+import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { isEstablishmentPubliclyBookable } from "@/lib/platform";
 import {
   getAvailableSlots,
   scheduleExpireStaleHolds,
@@ -52,11 +54,25 @@ export default async function ParkingDetailPage({
   const [lot, user] = await Promise.all([
     prisma.establishment.findFirst({
       where: { OR: [{ id }, { slug: id }] },
+      include: {
+        host: {
+          select: { id: true, name: true, accountStatus: true },
+        },
+      },
     }),
     getSessionUser(),
   ]);
 
   if (!lot) {
+    notFound();
+  }
+
+  const isBookable = isEstablishmentPubliclyBookable(lot);
+  const canPreviewUnpublished =
+    user?.role === Role.ADMIN ||
+    (user?.role === Role.HOST && lot.hostId === user.id);
+
+  if (!isBookable && !canPreviewUnpublished) {
     notFound();
   }
 
@@ -73,12 +89,32 @@ export default async function ParkingDetailPage({
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
         <Link
-          href="/explore"
+          href={
+            user?.role === Role.HOST
+              ? "/host"
+              : user?.role === Role.ADMIN
+                ? "/admin"
+                : "/explore"
+          }
           className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#0B0B0D] shadow-sm ring-1 ring-zinc-200 transition hover:ring-[#FE181A]"
         >
           <ArrowLeft className="h-4 w-4 text-[#FE181A]" />
-          <span>Back to all parking lots</span>
+          <span>
+            {user?.role === Role.HOST
+              ? "Back to Host Dashboard"
+              : user?.role === Role.ADMIN
+                ? "Back to Admin Dashboard"
+                : "Back to all parking lots"}
+          </span>
         </Link>
+
+        {!isBookable && (
+          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+            Preview mode: This listing is currently{" "}
+            <span className="font-bold">{lot.approvalStatus}</span>
+            {!lot.isActive ? " and paused by host" : ""}. It is hidden from drivers and cannot accept new bookings.
+          </div>
+        )}
 
         <div className="mt-5 grid grid-cols-1 gap-7 lg:grid-cols-12">
           {/* Left Column: Facility Details */}
@@ -191,6 +227,10 @@ export default async function ParkingDetailPage({
                 initialVehicleType={vehicleType}
                 openTime={lot.openTime}
                 closeTime={lot.closeTime}
+                isBookable={isBookable}
+                userRole={user?.role ?? null}
+                kycStatus={user?.kycStatus ?? null}
+                kycRejectionReason={user?.kycRejectionReason ?? null}
                 user={
                   user
                     ? {

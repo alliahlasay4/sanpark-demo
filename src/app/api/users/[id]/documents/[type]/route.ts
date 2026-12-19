@@ -16,7 +16,9 @@ export async function GET(
     const { id, type } = await context.params;
     const vehicleId = new URL(request.url).searchParams.get("vehicleId");
 
-    if (sessionUser.id !== id && sessionUser.role !== Role.ADMIN) {
+    const isOwnDriverDoc =
+      sessionUser.role === Role.DRIVER && sessionUser.id === id;
+    if (!isOwnDriverDoc && sessionUser.role !== Role.ADMIN) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 

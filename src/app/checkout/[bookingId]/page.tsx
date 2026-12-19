@@ -23,6 +23,12 @@ export default async function CheckoutPage({
   if (!user) {
     redirect("/login");
   }
+  if (user.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (user.role === Role.ADMIN) {
+    redirect("/admin");
+  }
 
   scheduleExpireStaleHolds();
   const [{ bookingId }, sp] = await Promise.all([params, searchParams]);
@@ -44,7 +50,7 @@ export default async function CheckoutPage({
     notFound();
   }
 
-  if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+  if (booking.userId !== user.id) {
     redirect("/bookings");
   }
 

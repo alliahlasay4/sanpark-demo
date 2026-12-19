@@ -6,12 +6,12 @@ import {
   AlertCircle,
   Camera,
   CheckCircle2,
-  FileText,
   LogIn,
   LogOut,
   QrCode,
   RefreshCw,
   Search,
+  ShieldCheck,
   Upload,
   Wallet,
   X,
@@ -22,13 +22,6 @@ import {
   formatTimeRange,
 } from "@/lib/format";
 import { parseSanParkQrPayload } from "@/lib/qr";
-
-interface ScannedBookingVehicle {
-  id: string;
-  plateNumber: string;
-  orcrDocumentName: string | null;
-  isDefault: boolean;
-}
 
 interface ScannedBooking {
   id: string;
@@ -52,11 +45,8 @@ interface ScannedBooking {
     email: string;
     phone: string | null;
     vehicleDetails: string | null;
-    licenseNumber: string | null;
-    orcrDocumentName: string | null;
-    driversLicenseName: string | null;
+    kycStatus: "PENDING" | "VERIFIED" | "REJECTED";
     walletBalance: number;
-    vehicles: ScannedBookingVehicle[];
   };
   establishment: {
     id: string;
@@ -140,7 +130,7 @@ export function QrGateScannerModal({
 
       try {
         const res = await fetch(
-          `/api/admin/bookings/lookup?code=${encodeURIComponent(raw.trim())}`,
+          `/api/host/bookings/lookup?code=${encodeURIComponent(raw.trim())}`,
         );
         const data = (await res.json()) as {
           booking?: ScannedBooking;
@@ -404,7 +394,7 @@ export function QrGateScannerModal({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/admin/bookings/${booking.id}/checkin`, {
+      const res = await fetch(`/api/host/bookings/${booking.id}/checkin`, {
         method: "POST",
       });
       const data = (await res.json()) as { error?: string };
@@ -436,7 +426,7 @@ export function QrGateScannerModal({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/admin/bookings/${booking.id}/checkout`, {
+      const res = await fetch(`/api/host/bookings/${booking.id}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paymentMethod: exitMethod }),
@@ -498,19 +488,6 @@ export function QrGateScannerModal({
     booking !== null &&
     booking.user.walletBalance < liveBilling.balanceDue;
 
-  const matchedVehicle = booking?.user.vehicles.find(
-    (v) => v.plateNumber === booking.plateNumber,
-  );
-  const hasOrcr = Boolean(
-    matchedVehicle?.orcrDocumentName || booking?.user.orcrDocumentName,
-  );
-  const orcrHref =
-    booking && matchedVehicle
-      ? `/api/users/${booking.user.id}/documents/orcr?vehicleId=${matchedVehicle.id}`
-      : booking
-        ? `/api/users/${booking.user.id}/documents/orcr`
-        : "#";
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
@@ -537,7 +514,7 @@ export function QrGateScannerModal({
               </h2>
               <p className="text-xs text-zinc-400">
                 {booking
-                  ? "Verify plate & documents before updating gate status."
+                  ? "Verify plate number & KYC badge before updating gate status."
                   : "Scan a driver's SanPark pass, upload an image, or enter SP-XXXX."}
               </p>
             </div>
@@ -749,48 +726,33 @@ export function QrGateScannerModal({
                         : ""}
                     </dd>
                   </div>
-                  {booking.user.licenseNumber && (
-                    <div>
-                      <dt className="text-xs font-semibold text-zinc-500">
-                        License No.
-                      </dt>
-                      <dd className="font-mono font-semibold text-[#0B0B0D]">
-                        {booking.user.licenseNumber}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-
-                {/* Verification Documents */}
-                {(hasOrcr || booking.user.driversLicenseName) && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3">
-                    <span className="text-xs font-semibold text-zinc-500">
-                      Documents:
-                    </span>
-                    {hasOrcr && (
-                      <a
-                        href={orcrHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#D91012] ring-1 ring-zinc-200 transition hover:ring-[#FE181A]"
+                  <div>
+                    <dt className="text-xs font-semibold text-zinc-500">
+                      Driver Verification
+                    </dt>
+                    <dd className="mt-0.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                          booking.user.kycStatus === "VERIFIED"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : booking.user.kycStatus === "REJECTED"
+                              ? "border-rose-200 bg-rose-50 text-rose-700"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
+                        }`}
                       >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>View OR/CR</span>
-                      </a>
-                    )}
-                    {booking.user.driversLicenseName && (
-                      <a
-                        href={`/api/users/${booking.user.id}/documents/license`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#D91012] ring-1 ring-zinc-200 transition hover:ring-[#FE181A]"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>View License</span>
-                      </a>
-                    )}
+                        <ShieldCheck className="h-3 w-3" />
+                        {booking.user.kycStatus === "VERIFIED"
+                          ? "Verified Driver"
+                          : booking.user.kycStatus === "REJECTED"
+                            ? "KYC Rejected"
+                            : "KYC Pending Review"}
+                      </span>
+                    </dd>
                   </div>
-                )}
+                </dl>
+                <p className="mt-3 border-t border-zinc-200 pt-2.5 text-[11px] text-zinc-500">
+                  Raw driver ID and OR/CR documents are reviewed privately by SanPark Admin. Match the physical plate number above at entry.
+                </p>
               </div>
 
               {/* Action Controls by Status */}

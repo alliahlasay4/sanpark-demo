@@ -104,6 +104,7 @@ export function PwaManager() {
 
   const hideInstallOnRoute =
     pathname.startsWith("/checkout") ||
+    pathname.startsWith("/host") ||
     pathname.startsWith("/admin") ||
     pathname === "/offline";
 

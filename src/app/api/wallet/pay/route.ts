@@ -5,10 +5,9 @@ import {
   PaymentMethod,
   PaymentProvider,
   PaymentStatus,
-  Role,
   WalletTransactionType,
 } from "@prisma/client";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
 import { resolveBookingStatus } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 
@@ -18,7 +17,7 @@ const walletPaySchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const body = await request.json();
     const parsed = walletPaySchema.safeParse(body);
 
@@ -43,7 +42,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+    if (booking.userId !== user.id) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
@@ -156,6 +155,12 @@ export async function POST(request: Request) {
     if (err instanceof Error) {
       if (err.message === "UNAUTHORIZED") {
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
       }
       if (err.message === "INSUFFICIENT_BALANCE") {
         return NextResponse.json(

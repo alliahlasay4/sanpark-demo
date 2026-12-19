@@ -1,19 +1,29 @@
 import { NextResponse } from "next/server";
 import { BookingStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireHost } from "@/lib/auth";
 
 export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireAdmin();
+    const host = await requireHost();
     const { id } = await context.params;
 
-    const booking = await prisma.booking.findUnique({ where: { id } });
+    const booking = await prisma.booking.findUnique({
+      where: { id },
+      include: { establishment: { select: { hostId: true } } },
+    });
     if (!booking) {
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+    }
+
+    if (booking.establishment.hostId !== host.id) {
+      return NextResponse.json(
+        { error: "You can only check in reservations at your own lots." },
+        { status: 403 },
+      );
     }
 
     if (booking.status !== BookingStatus.CONFIRMED) {
@@ -38,10 +48,13 @@ export async function POST(
         return NextResponse.json({ error: "Please log in." }, { status: 401 });
       }
       if (err.message === "FORBIDDEN") {
-        return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+        return NextResponse.json(
+          { error: "Host access required." },
+          { status: 403 },
+        );
       }
     }
-    console.error("POST /api/admin/bookings/[id]/checkin error:", err);
+    console.error("POST /api/host/bookings/[id]/checkin error:", err);
     return NextResponse.json(
       { error: "Could not check in booking." },
       { status: 500 },

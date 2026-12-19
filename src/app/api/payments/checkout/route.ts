@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import { requireDriver } from "@/lib/auth";
 import { createCheckoutForBooking } from "@/lib/payments";
 
 const checkoutSchema = z.object({
@@ -11,7 +10,7 @@ const checkoutSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireDriver();
     const body = await request.json();
     const parsed = checkoutSchema.safeParse(body);
     if (!parsed.success) {
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
     }
 
-    if (booking.userId !== user.id && user.role !== Role.ADMIN) {
+    if (booking.userId !== user.id) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
@@ -40,6 +39,12 @@ export async function POST(request: Request) {
     if (err instanceof Error) {
       if (err.message === "UNAUTHORIZED") {
         return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Driver account required." },
+          { status: 403 },
+        );
       }
       if (err.message === "HOLD_EXPIRED") {
         return NextResponse.json(

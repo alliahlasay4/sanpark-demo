@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireHost } from "@/lib/auth";
 import {
   resolveBookingStatus,
   scheduleExpireStaleHolds,
@@ -9,7 +9,7 @@ import { parseSanParkQrPayload } from "@/lib/qr";
 
 export async function GET(request: Request) {
   try {
-    await requireAdmin();
+    const host = await requireHost();
     scheduleExpireStaleHolds();
 
     const { searchParams } = new URL(request.url);
@@ -33,21 +33,13 @@ export async function GET(request: Request) {
             email: true,
             phone: true,
             vehicleDetails: true,
-            licenseNumber: true,
-            orcrDocumentName: true,
-            driversLicenseName: true,
+            kycStatus: true,
             walletBalance: true,
-            vehicles: {
-              select: {
-                id: true,
-                plateNumber: true,
-                orcrDocumentName: true,
-                isDefault: true,
-              },
-            },
           },
         },
-        establishment: { select: { id: true, name: true, area: true } },
+        establishment: {
+          select: { id: true, hostId: true, name: true, area: true },
+        },
         payment: {
           select: {
             status: true,
@@ -63,6 +55,16 @@ export async function GET(request: Request) {
       return NextResponse.json(
         { error: `No reservation found for ${parsed.referenceCode}.` },
         { status: 404 },
+      );
+    }
+
+    if (booking.establishment.hostId !== host.id) {
+      return NextResponse.json(
+        {
+          error:
+            "This reservation belongs to a different host's parking establishment.",
+        },
+        { status: 403 },
       );
     }
 
@@ -97,7 +99,11 @@ export async function GET(request: Request) {
         exitPaymentMethod: booking.exitPaymentMethod,
         status: resolvedStatus,
         user: booking.user,
-        establishment: booking.establishment,
+        establishment: {
+          id: booking.establishment.id,
+          name: booking.establishment.name,
+          area: booking.establishment.area,
+        },
         payment: booking.payment
           ? {
               status: booking.payment.status,
@@ -117,12 +123,12 @@ export async function GET(request: Request) {
       }
       if (err.message === "FORBIDDEN") {
         return NextResponse.json(
-          { error: "Admin access required." },
+          { error: "Host access required." },
           { status: 403 },
         );
       }
     }
-    console.error("GET /api/admin/bookings/lookup error:", err);
+    console.error("GET /api/host/bookings/lookup error:", err);
     return NextResponse.json(
       { error: "Failed to look up reservation." },
       { status: 500 },

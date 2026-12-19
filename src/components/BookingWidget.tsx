@@ -28,6 +28,10 @@ interface BookingWidgetProps {
   initialVehicleType: "CAR" | "MOTORCYCLE";
   openTime?: string;
   closeTime?: string;
+  isBookable?: boolean;
+  userRole?: "DRIVER" | "HOST" | "ADMIN" | null;
+  kycStatus?: "PENDING" | "VERIFIED" | "REJECTED" | null;
+  kycRejectionReason?: string | null;
   user: {
     id: string;
     name: string;
@@ -93,6 +97,10 @@ export function BookingWidget({
   initialVehicleType,
   openTime,
   closeTime,
+  isBookable = true,
+  userRole = null,
+  kycStatus = null,
+  kycRejectionReason = null,
   user,
 }: BookingWidgetProps) {
   const router = useRouter();
@@ -686,7 +694,46 @@ export function BookingWidget({
           </div>
         )}
 
-        {user ? (
+        {userRole === "HOST" || userRole === "ADMIN" ? (
+          <div className="space-y-3 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4 text-center">
+            <p className="text-sm font-bold text-[#0B0B0D]">
+              Viewing as {userRole === "HOST" ? "Host" : "Admin"} — Driver account required to book
+            </p>
+            <p className="text-xs text-zinc-600">
+              {userRole === "HOST"
+                ? "Host accounts manage parking listings, QR gate check-ins, and payouts."
+                : "Admin accounts oversee platform approvals, KYC reviews, and disputes."}
+            </p>
+            <Link
+              href={userRole === "HOST" ? "/host" : "/admin"}
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#0B0B0D] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-zinc-800"
+            >
+              Go to {userRole === "HOST" ? "Host" : "Admin"} Dashboard
+            </Link>
+          </div>
+        ) : !isBookable ? (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-center text-sm font-semibold text-amber-900">
+            This parking listing is currently unavailable for new bookings.
+          </div>
+        ) : userRole === "DRIVER" && kycStatus === "REJECTED" ? (
+          <div className="space-y-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-center">
+            <p className="text-sm font-bold text-rose-900">
+              Driver verification rejected
+            </p>
+            <p className="text-xs text-rose-800">
+              {kycRejectionReason
+                ? `${kycRejectionReason}. `
+                : ""}
+              Re-upload your OR/CR and driver&apos;s license to resume booking.
+            </p>
+            <Link
+              href="/profile"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#FE181A] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#D91012]"
+            >
+              Update Documents in Profile
+            </Link>
+          </div>
+        ) : user ? (
           <button
             type="submit"
             disabled={submitting || availableSlots <= 0}

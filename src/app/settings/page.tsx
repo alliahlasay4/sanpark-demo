@@ -16,7 +16,12 @@ export default async function SettingsPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
       <main className="flex-1 pb-24 md:pb-12">
-        <SettingsClient currentEmail={user.email} userName={user.name} />
+        <SettingsClient
+          currentEmail={user.email}
+          userName={user.name}
+          userPhone={user.phone ?? ""}
+          userRole={user.role}
+        />
       </main>
       <Footer />
     </div>

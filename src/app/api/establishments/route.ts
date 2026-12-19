@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { PUBLIC_ESTABLISHMENT_WHERE } from "@/lib/platform";
 import {
   getOccupiedSlotCounts,
   scheduleExpireStaleHolds,
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
     const [lots, occupiedMap] = await Promise.all([
       prisma.establishment.findMany({
         where: {
-          isActive: true,
+          ...PUBLIC_ESTABLISHMENT_WHERE,
           ...(area && area !== "All" ? { area } : {}),
           ...(covered ? { isCovered: true } : {}),
           ...(vehicleType === "MOTORCYCLE" ? { supportsMotorcycle: true } : {}),

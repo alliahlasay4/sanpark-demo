@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
+import { PUBLIC_ESTABLISHMENT_WHERE } from "@/lib/platform";
 import {
   getOccupiedSlotCounts,
   scheduleExpireStaleHolds,
@@ -38,7 +39,7 @@ export default async function ExplorePage({
 
   const [allActiveLots, occupiedMap] = await Promise.all([
     prisma.establishment.findMany({
-      where: { isActive: true },
+      where: PUBLIC_ESTABLISHMENT_WHERE,
       orderBy: { hourlyRate: "asc" },
     }),
     getOccupiedSlotCounts(startTime, endTime),

@@ -31,8 +31,23 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         return;
       }
 
-      const dest =
-        nextPath || (data.user?.role === "ADMIN" ? "/admin" : "/");
+      const role = data.user?.role as "DRIVER" | "HOST" | "ADMIN" | undefined;
+      const driverOnlyPaths = ["/bookings", "/wallet", "/profile", "/checkout"];
+      const isDriverOnlyNext = driverOnlyPaths.some(
+        (prefix) => nextPath === prefix || nextPath.startsWith(`${prefix}/`),
+      );
+
+      let dest = nextPath;
+      if (!dest) {
+        dest = role === "ADMIN" ? "/admin" : role === "HOST" ? "/host" : "/";
+      } else if (role === "HOST" && (isDriverOnlyNext || dest.startsWith("/admin"))) {
+        dest = "/host";
+      } else if (role === "ADMIN" && (isDriverOnlyNext || dest.startsWith("/host"))) {
+        dest = "/admin";
+      } else if (role === "DRIVER" && (dest.startsWith("/host") || dest.startsWith("/admin"))) {
+        dest = "/";
+      }
+
       router.push(dest);
       router.refresh();
     } catch {
@@ -198,6 +213,19 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
               className="cursor-pointer font-medium text-zinc-500 underline-offset-2 transition hover:text-zinc-800 hover:underline disabled:opacity-50"
             >
               Driver
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setEmail("host@sanpark.ph");
+                setPassword("Host123!");
+                submitCredentials("host@sanpark.ph", "Host123!");
+              }}
+              className="cursor-pointer font-medium text-zinc-500 underline-offset-2 transition hover:text-zinc-800 hover:underline disabled:opacity-50"
+            >
+              Host
             </button>
             <span aria-hidden="true">·</span>
             <button

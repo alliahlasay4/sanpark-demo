@@ -41,6 +41,8 @@ interface ProfileClientProps {
     licenseNumber: string | null;
     orcrDocumentName: string | null;
     driversLicenseName: string | null;
+    kycStatus: "PENDING" | "VERIFIED" | "REJECTED";
+    kycRejectionReason: string | null;
   };
   initialVehicles: ProfileVehicle[];
 }
@@ -59,6 +61,10 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
   const [licenseNumber, setLicenseNumber] = useState(user.licenseNumber ?? "");
   const [licenseDocName, setLicenseDocName] = useState(user.driversLicenseName);
   const [licenseFile, setLicenseFile] = useState<File | null>(null);
+  const [kycStatus, setKycStatus] = useState(user.kycStatus);
+  const [kycRejectionReason, setKycRejectionReason] = useState(
+    user.kycRejectionReason,
+  );
   const [savingCredentials, setSavingCredentials] = useState(false);
   const [credentialsMessage, setCredentialsMessage] = useState<string | null>(
     null,
@@ -149,6 +155,10 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
 
       setLicenseNumber(data.licenseNumber ?? "");
       setLicenseDocName(data.driversLicenseName ?? null);
+      if (data.kycStatus) {
+        setKycStatus(data.kycStatus);
+        setKycRejectionReason(data.kycRejectionReason ?? null);
+      }
       setLicenseFile(null);
       setCredentialsMessage("Driver credentials updated.");
       router.refresh();
@@ -312,6 +322,22 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
       vehicles.every((v) => Boolean(v.orcrDocumentName || user.orcrDocumentName)),
   );
 
+  const kycBadgeLabel =
+    kycStatus === "VERIFIED"
+      ? "KYC Verified"
+      : kycStatus === "REJECTED"
+        ? "KYC Rejected"
+        : hasCompleteCredentials
+          ? "Pending Review"
+          : "Credentials Incomplete";
+
+  const kycBadgeStyle =
+    kycStatus === "VERIFIED"
+      ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
+      : kycStatus === "REJECTED"
+        ? "bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/40"
+        : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30";
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div>
@@ -331,16 +357,10 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
               {name.trim() || user.name}
             </p>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                hasCompleteCredentials
-                  ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30"
-                  : "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${kycBadgeStyle}`}
             >
               <ShieldCheck className="h-3 w-3" />
-              {hasCompleteCredentials
-                ? "Credentials Complete"
-                : "Credentials Incomplete"}
+              {kycBadgeLabel}
             </span>
           </div>
           <p className="mt-0.5 truncate text-sm text-zinc-400">
@@ -348,6 +368,21 @@ export function ProfileClient({ user, initialVehicles }: ProfileClientProps) {
           </p>
         </div>
       </div>
+
+      {kycStatus === "REJECTED" && (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 text-sm text-rose-900">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+          <div>
+            <p className="font-bold">Driver verification rejected — new bookings paused</p>
+            <p className="mt-0.5 text-rose-800">
+              {kycRejectionReason
+                ? `Reason: ${kycRejectionReason}. `
+                : ""}
+              Re-upload a clear copy of your valid Driver&apos;s License or OR/CR below to submit for re-review.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Driver Profile & Verified Docs */}
