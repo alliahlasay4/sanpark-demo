@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Plus, Search } from "lucide-react";
+import { CheckCircle2, Plus, QrCode, Search } from "lucide-react";
 import { calculateOpenTimeBilling, formatPeso, formatTimeRange } from "@/lib/format";
+import { QrGateScannerModal } from "./QrGateScannerModal";
 
 interface AdminBooking {
   id: string;
@@ -74,8 +75,8 @@ export function AdminDashboardClient({
   const [lots, setLots] = useState<AdminLot[]>(initialLots);
   const [searchTerm, setSearchTerm] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [exitMethods, setExitMethods] = useState<Record<string, string>>({});
   const [showAddLot, setShowAddLot] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [newLot, setNewLot] = useState({
@@ -109,64 +110,6 @@ export function AdminDashboardClient({
     setBookings(data.bookings ?? []);
     setLots(data.establishments ?? []);
     router.refresh();
-  }
-
-  async function handleCheckIn(bookingId: string) {
-    setBusyId(bookingId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/admin/bookings/${bookingId}/checkin`, {
-        method: "POST",
-      });
-      if (res.ok) {
-        setFeedback("Driver checked in.");
-        await refreshOverview();
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleCheckOut(bookingId: string) {
-    setBusyId(bookingId);
-    setFeedback(null);
-    try {
-      const paymentMethod = exitMethods[bookingId] ?? "CASH";
-      const res = await fetch(`/api/admin/bookings/${bookingId}/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentMethod }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setFeedback(
-          data.balanceDue > 0
-            ? `Checked out. Exit balance ${formatPeso(data.balanceDue)} settled via ${paymentMethod}.`
-            : "Driver checked out and slot released.",
-        );
-        await refreshOverview();
-      } else {
-        setFeedback(data.error || "Could not check out booking.");
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleCancelBooking(bookingId: string) {
-    setBusyId(bookingId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/bookings/${bookingId}/cancel`, {
-        method: "POST",
-      });
-      if (res.ok) {
-        setFeedback("Reservation cancelled and slot released.");
-        await refreshOverview();
-      }
-    } finally {
-      setBusyId(null);
-    }
   }
 
   async function handleUpdateLot(
@@ -275,18 +218,28 @@ export function AdminDashboardClient({
               Reservations & Gate Check-In
             </h2>
             <p className="text-sm text-zinc-600">
-              Verify driver booking codes (<code className="font-mono">SP-XXXX</code>) or plate numbers at the entrance.
+              Scan driver QR passes or search by booking code (<code className="font-mono">SP-XXXX</code>) or plate number at the entrance.
             </p>
           </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search code, plate, or driver..."
-              className="min-h-[44px] w-full rounded-2xl border border-zinc-300 bg-[#F5F5F7] pl-10 pr-3.5 text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:bg-white focus:outline-none"
-            />
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#D91012]"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Scan QR Pass</span>
+            </button>
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search code, plate, or driver..."
+                className="min-h-[44px] w-full rounded-2xl border border-zinc-300 bg-[#F5F5F7] pl-10 pr-3.5 text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
@@ -299,8 +252,7 @@ export function AdminDashboardClient({
                 <th className="py-3 pr-4">Establishment</th>
                 <th className="py-3 pr-4">Schedule</th>
                 <th className="py-3 pr-4">Amount</th>
-                <th className="py-3 pr-4">Status</th>
-                <th className="py-3 text-right">Action</th>
+                <th className="py-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -389,7 +341,7 @@ export function AdminDashboardClient({
                       </div>
                     ) : null}
                   </td>
-                  <td className="py-3.5 pr-4">
+                  <td className="py-3.5">
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                         b.status === "CONFIRMED" || b.status === "CHECKED_IN"
@@ -401,59 +353,6 @@ export function AdminDashboardClient({
                     >
                       {b.status.replace("_", " ")}
                     </span>
-                  </td>
-                  <td className="py-3.5 text-right space-x-2 whitespace-nowrap">
-                    {b.status === "CONFIRMED" && (
-                      <button
-                        type="button"
-                        disabled={busyId === b.id}
-                        onClick={() => handleCheckIn(b.id)}
-                        className="min-h-[36px] cursor-pointer rounded-full bg-[#FE181A] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#D91012] disabled:opacity-50"
-                      >
-                        Check In
-                      </button>
-                    )}
-                    {b.status === "CHECKED_IN" && (
-                      <div className="inline-flex items-center gap-1.5">
-                        {b.isOpenTime && (
-                          <select
-                            aria-label="Exit settlement method"
-                            value={exitMethods[b.id] ?? "CASH"}
-                            onChange={(e) =>
-                              setExitMethods((prev) => ({
-                                ...prev,
-                                [b.id]: e.target.value,
-                              }))
-                            }
-                            className="min-h-[36px] rounded-full border border-zinc-300 bg-white px-2.5 text-xs font-semibold text-[#0B0B0D]"
-                          >
-                            <option value="CASH">Cash</option>
-                            <option value="WALLET">Wallet</option>
-                            <option value="GCASH">GCash</option>
-                            <option value="QRPH">QRPh</option>
-                            <option value="CARD">Card</option>
-                          </select>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busyId === b.id}
-                          onClick={() => handleCheckOut(b.id)}
-                          className="min-h-[36px] cursor-pointer rounded-full bg-[#0B0B0D] px-4 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
-                        >
-                          Check Out
-                        </button>
-                      </div>
-                    )}
-                    {(b.status === "CONFIRMED" || b.status === "PENDING") && (
-                      <button
-                        type="button"
-                        disabled={busyId === b.id}
-                        onClick={() => handleCancelBooking(b.id)}
-                        className="min-h-[36px] cursor-pointer rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0B0B0D] hover:bg-zinc-50 disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                    )}
                   </td>
                 </tr>
               ))}
@@ -619,6 +518,14 @@ export function AdminDashboardClient({
           ))}
         </div>
       </section>
+      <QrGateScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onBookingUpdated={async (msg) => {
+          setFeedback(msg);
+          await refreshOverview();
+        }}
+      />
     </div>
   );
 }

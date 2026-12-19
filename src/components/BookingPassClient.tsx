@@ -20,6 +20,7 @@ import {
   formatTimeRange,
   getGoogleMapsDirectionsUrl,
 } from "@/lib/format";
+import { upsertOfflinePass } from "@/lib/offline-passes";
 
 interface BookingPassProps {
   booking: {
@@ -86,6 +87,36 @@ export function BookingPassClient({
       clearInterval(interval);
     };
   }, []);
+
+  useEffect(() => {
+    void upsertOfflinePass({
+      id: booking.id,
+      referenceCode: booking.referenceCode,
+      plateNumber: booking.plateNumber,
+      vehicleType: booking.vehicleType,
+      status: booking.status,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      isOpenTime: booking.isOpenTime,
+      establishmentName: booking.establishment.name,
+      establishmentArea: booking.establishment.area,
+      establishmentAddress: booking.establishment.address,
+      qrDataUrl,
+    });
+  }, [
+    booking.id,
+    booking.referenceCode,
+    booking.plateNumber,
+    booking.vehicleType,
+    booking.status,
+    booking.startTime,
+    booking.endTime,
+    booking.isOpenTime,
+    booking.establishment.name,
+    booking.establishment.area,
+    booking.establishment.address,
+    qrDataUrl,
+  ]);
 
   const startMs = new Date(booking.startTime).getTime();
   const endMs = booking.endTime ? new Date(booking.endTime).getTime() : null;

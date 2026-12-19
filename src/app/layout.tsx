@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { PwaManager } from "@/components/PwaManager";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -19,9 +20,27 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  applicationName: "SanPark",
   title: "SanPark — Reserve Parking Across the Philippines",
   description:
     "Find and reserve verified parking spaces from partner establishments across the Philippines with instant QR gate passes.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "SanPark",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
@@ -39,6 +58,7 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F5F5F7] text-[#0B0B0D] text-base selection:bg-[#FE181A]/15 selection:text-[#0B0B0D]">
+        <PwaManager />
         {children}
       </body>
     </html>

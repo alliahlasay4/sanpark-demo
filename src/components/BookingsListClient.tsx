@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +20,7 @@ import {
   formatTimeRange,
   getGoogleMapsDirectionsUrl,
 } from "@/lib/format";
+import { syncOfflinePassesFromList } from "@/lib/offline-passes";
 
 export type LotTagKey = "covered" | "cctv" | "pwd" | "moto";
 
@@ -136,6 +137,25 @@ export function BookingsListClient({
   const [selectedTag, setSelectedTag] = useState<LotTagKey | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void syncOfflinePassesFromList(
+      bookings.map((b) => ({
+        id: b.id,
+        referenceCode: b.referenceCode,
+        plateNumber: b.plateNumber,
+        vehicleType: b.vehicleType,
+        status: b.status,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        isOpenTime: b.isOpenTime,
+        establishmentName: b.establishment.name,
+        establishmentArea: b.establishment.area,
+        establishmentAddress: b.establishment.address,
+      })),
+      { authoritative: true },
+    );
+  }, [bookings]);
 
   const nowMs = Date.now();
   const todayManila = getManilaDateStr(new Date(nowMs));
@@ -511,17 +531,15 @@ export function BookingsListClient({
                   key={t.key}
                   type="button"
                   onClick={() => setTab(t.key)}
-                  className={`min-h-[34px] cursor-pointer rounded-lg px-2.5 text-xs font-bold transition sm:px-3 sm:text-sm ${
-                    active
+                  className={`min-h-[34px] cursor-pointer rounded-lg px-2.5 text-xs font-bold transition sm:px-3 sm:text-sm ${active
                       ? "bg-[#0B0B0D] text-white shadow-xs"
                       : "text-zinc-600 hover:text-[#0B0B0D]"
-                  }`}
+                    }`}
                 >
                   {t.label}{" "}
                   <span
-                    className={`ml-0.5 font-mono text-[11px] ${
-                      active ? "text-zinc-300" : "text-zinc-400"
-                    }`}
+                    className={`ml-0.5 font-mono text-[11px] ${active ? "text-zinc-300" : "text-zinc-400"
+                      }`}
                   >
                     {t.count}
                   </span>
@@ -547,11 +565,10 @@ export function BookingsListClient({
               type="button"
               onClick={() => setShowFilters((prev) => !prev)}
               aria-expanded={showFilters || activeFilterCount > 0}
-              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-                showFilters || activeFilterCount > 0
+              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${showFilters || activeFilterCount > 0
                   ? "border-[#0B0B0D] bg-[#0B0B0D] text-white"
                   : "border-zinc-200 bg-[#F5F5F7] text-[#0B0B0D] hover:border-zinc-300"
-              }`}
+                }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>Filters</span>
@@ -633,11 +650,10 @@ export function BookingsListClient({
                     type="button"
                     onClick={() => setSelectedTag(active ? null : t.key)}
                     aria-pressed={active}
-                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
-                      active
+                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${active
                         ? "border-[#FE181A] bg-[#FE181A] text-white shadow-xs"
                         : "border-zinc-200 bg-[#F5F5F7] text-zinc-700 hover:border-zinc-400"
-                    }`}
+                      }`}
                   >
                     {t.label}
                   </button>
@@ -653,7 +669,7 @@ export function BookingsListClient({
         (filteredPending.length +
           filteredCurrent.length +
           filteredUpcoming.length ===
-        0 ? (
+          0 ? (
           renderEmptyState("No active or upcoming passes")
         ) : (
           <div className="mt-5 space-y-6">
@@ -701,11 +717,10 @@ export function BookingsListClient({
                       type="button"
                       onClick={() => setActiveScope(pill.key)}
                       aria-pressed={selected}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                        selected
+                      className={`inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${selected
                           ? "bg-[#0B0B0D] text-white shadow-xs"
                           : "text-zinc-600 hover:text-[#0B0B0D]"
-                      }`}
+                        }`}
                     >
                       {"dotClass" in pill && (
                         <span
@@ -715,9 +730,8 @@ export function BookingsListClient({
                       )}
                       <span>{pill.label}</span>
                       <span
-                        className={`font-mono text-[11px] ${
-                          selected ? "text-zinc-300" : "text-zinc-400"
-                        }`}
+                        className={`font-mono text-[11px] ${selected ? "text-zinc-300" : "text-zinc-400"
+                          }`}
                       >
                         {pill.count}
                       </span>

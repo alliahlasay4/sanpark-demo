@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { formatTimeRange, getGoogleMapsDirectionsUrl } from "@/lib/format";
+import { syncOfflinePassesFromList } from "@/lib/offline-passes";
 
 export interface DashboardBooking {
   id: string;
@@ -119,6 +120,23 @@ export function DriverActiveBookingsDashboard({
       clearInterval(interval);
     };
   }, []);
+
+  useEffect(() => {
+    void syncOfflinePassesFromList(
+      activeBookings.map((b) => ({
+        id: b.id,
+        referenceCode: b.referenceCode,
+        plateNumber: b.plateNumber,
+        vehicleType: b.vehicleType,
+        status: b.status,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        isOpenTime: b.endTime === null,
+        establishmentName: b.establishmentName,
+        establishmentArea: b.establishmentArea,
+      })),
+    );
+  }, [activeBookings]);
 
   const parkedCount = activeBookings.filter(
     (b) => b.status === "CHECKED_IN",

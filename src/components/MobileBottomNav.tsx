@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { formatPeso } from "@/lib/format";
+import { clearOfflinePasses } from "@/lib/offline-passes";
 
 interface MobileBottomNavProps {
   user: {
@@ -82,6 +83,7 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
   async function handleLogout() {
     setLoggingOut(true);
     try {
+      clearOfflinePasses();
       await fetch("/api/auth/logout", { method: "POST" });
       dialogRef.current?.close();
       router.push("/");

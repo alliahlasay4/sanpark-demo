@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, ChevronDown, Home, LogOut, MapPin, Settings, ShieldCheck, User, Wallet } from "lucide-react";
 import { formatPeso } from "@/lib/format";
+import { clearOfflinePasses } from "@/lib/offline-passes";
 
 interface NavbarUser {
   id: string;
@@ -41,6 +42,7 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
   async function handleLogout() {
     setLoggingOut(true);
     try {
+      clearOfflinePasses();
       await fetch("/api/auth/logout", { method: "POST" });
       router.push("/");
       router.refresh();
