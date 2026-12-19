@@ -1,7 +1,8 @@
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const STATIC_CACHE = `sanpark-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `sanpark-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline";
+const NAVIGATE_TIMEOUT_MS = 3500;
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
@@ -53,20 +54,62 @@ async function putInCache(cacheName, key, response) {
   }
 }
 
+async function fetchWithTimeout(request, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function serveOfflineNavigationFallback(url) {
+  const pagesCache = await caches.open(PAGES_CACHE);
+  const exactMatch =
+    (await pagesCache.match(url.pathname + url.search, {
+      ignoreVary: true,
+    })) || (await pagesCache.match(url.pathname, { ignoreVary: true }));
+  if (exactMatch) return exactMatch;
+
+  const staticCache = await caches.open(STATIC_CACHE);
+  const offlineFallback =
+    (await staticCache.match(OFFLINE_URL, { ignoreVary: true })) ||
+    (await pagesCache.match(OFFLINE_URL, { ignoreVary: true }));
+  if (offlineFallback) return offlineFallback;
+
+  // Return 200 so Android WebView/Chrome renders our fallback instead of a native error page
+  return buildOfflineHtmlResponse();
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(STATIC_CACHE);
+      const staticCache = await caches.open(STATIC_CACHE);
       await Promise.allSettled(
         PRECACHE_ASSETS.map(async (asset) => {
           const response = await fetch(
             new Request(asset, { cache: "reload", redirect: "follow" }),
           );
           if (response.ok) {
-            await cache.put(asset, response);
+            await staticCache.put(asset, response);
           }
         }),
       );
+
+      // Warm-cache the root shell so cold-starting the PWA offline has an HTML entry
+      try {
+        const homeRes = await fetch(
+          new Request("/", { cache: "reload", credentials: "same-origin" }),
+        );
+        if (homeRes.ok && !homeRes.redirected) {
+          const pagesCache = await caches.open(PAGES_CACHE);
+          await pagesCache.put("/", homeRes);
+        }
+      } catch {
+        // Ignore if unavailable during install
+      }
+
       await self.skipWaiting();
     })(),
   );
@@ -201,50 +244,33 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Full HTML document navigations: Network-First -> Cached Page -> /offline
+  // Full HTML document navigations: Network-First (with timeout) -> Cached Page -> /offline
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
         const canCache = isCacheableDriverPage(url.pathname);
         try {
-          const response = await fetch(request);
+          const response = await fetchWithTimeout(request, NAVIGATE_TIMEOUT_MS);
+          if (response.status >= 500) {
+            return serveOfflineNavigationFallback(url);
+          }
           if (canCache && response.ok && !response.redirected) {
             const cacheKey = url.pathname + url.search;
             event.waitUntil(putInCache(PAGES_CACHE, cacheKey, response.clone()));
           }
           return response;
         } catch {
-          const pagesCache = await caches.open(PAGES_CACHE);
-          const exactMatch =
-            (await pagesCache.match(url.pathname + url.search, {
-              ignoreVary: true,
-            })) ||
-            (await pagesCache.match(url.pathname, { ignoreVary: true }));
-          if (exactMatch) return exactMatch;
-
-          const staticCache = await caches.open(STATIC_CACHE);
-          const offlineFallback =
-            (await staticCache.match(OFFLINE_URL, { ignoreVary: true })) ||
-            (await pagesCache.match(OFFLINE_URL, { ignoreVary: true }));
-          if (offlineFallback) return offlineFallback;
-
-          // Return 200 so Android WebView/Chrome renders our fallback instead of a native error page
-          return buildOfflineHtmlResponse();
+          return serveOfflineNavigationFallback(url);
         }
       })(),
     );
     return;
   }
 
-  // App Router RSC transitions for /bookings and /offline: Network-First with Cache Fallback
+  // App Router RSC transitions for driver pages: Network-First with Cache Fallback
   const isRscRequest =
     request.headers.get("RSC") === "1" || url.searchParams.has("_rsc");
-  if (
-    isRscRequest &&
-    (url.pathname === "/bookings" ||
-      url.pathname.startsWith("/bookings/") ||
-      url.pathname === "/offline")
-  ) {
+  if (isRscRequest && isCacheableDriverPage(url.pathname)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(PAGES_CACHE);

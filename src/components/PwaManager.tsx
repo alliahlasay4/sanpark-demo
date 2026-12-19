@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Download, QrCode, Share, WifiOff, X } from "lucide-react";
 
@@ -127,13 +126,13 @@ export function PwaManager() {
               <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#FE181A]" />
               <span>You&apos;re offline. Saved QR gate passes remain available.</span>
             </span>
-            <Link
+            <a
               href="/offline"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FE181A] px-3 py-1 font-bold text-white transition hover:bg-[#D91012]"
             >
               <QrCode className="h-3.5 w-3.5" />
               <span>Open Passes</span>
-            </Link>
+            </a>
           </div>
         </div>
       )}
