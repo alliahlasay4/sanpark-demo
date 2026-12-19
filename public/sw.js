@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const STATIC_CACHE = `sanpark-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `sanpark-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -9,6 +9,7 @@ const PRECACHE_ASSETS = [
   "/icons/icon-512x512.png",
   "/icons/icon-maskable-512x512.png",
   "/icons/apple-touch-icon.png",
+  "/images/sanpark-logo.png",
   "/images/topdown-car.svg",
   "/images/topdown-motorcycle.svg",
 ];
@@ -33,14 +34,38 @@ function isStaticPublicAsset(pathname) {
   );
 }
 
+function buildOfflineHtmlResponse() {
+  return new Response(
+    "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>SanPark Offline</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#0B0B0D;color:#fff;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;text-align:center}.card{max-width:420px;background:#16161A;border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:2rem}h1{margin:0 0 .5rem;font-size:1.5rem}p{color:#a1a1aa;margin:0 0 1.5rem;font-size:.95rem;line-height:1.5}a,button{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;padding:.75rem 1.25rem;font-weight:700;font-size:.9rem;text-decoration:none;border:0;cursor:pointer;margin:.25rem}.primary{background:#FE181A;color:#fff}.secondary{background:rgba(255,255,255,.12);color:#fff}</style></head><body><div class='card'><h1>You're offline</h1><p>No internet connection detected. Reconnect to load live parking data or open your cached passes.</p><a class='primary' href='/offline'>Open Offline Passes</a><button class='secondary' onclick='location.reload()'>Retry</button></div></body></html>",
+    {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    },
+  );
+}
+
+async function putInCache(cacheName, key, response) {
+  try {
+    const cache = await caches.open(cacheName);
+    await cache.put(key, response);
+  } catch {
+    // Ignore quota or storage write errors
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(STATIC_CACHE);
       await Promise.allSettled(
-        PRECACHE_ASSETS.map((asset) =>
-          cache.add(new Request(asset, { cache: "reload" })),
-        ),
+        PRECACHE_ASSETS.map(async (asset) => {
+          const response = await fetch(
+            new Request(asset, { cache: "reload", redirect: "follow" }),
+          );
+          if (response.ok) {
+            await cache.put(asset, response);
+          }
+        }),
       );
       await self.skipWaiting();
     })(),
@@ -135,13 +160,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(STATIC_CACHE);
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreVary: true });
         if (cached) return cached;
-        const response = await fetch(request);
-        if (response.ok) {
-          cache.put(request, response.clone());
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            event.waitUntil(putInCache(STATIC_CACHE, request, response.clone()));
+          }
+          return response;
+        } catch {
+          return Response.error();
         }
-        return response;
       })(),
     );
     return;
@@ -152,11 +181,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(STATIC_CACHE);
-        const cached = await cache.match(request);
+        const cached = await cache.match(url.pathname, { ignoreVary: true });
         const networkPromise = fetch(request)
           .then((response) => {
             if (response.ok) {
-              cache.put(request, response.clone());
+              event.waitUntil(
+                putInCache(STATIC_CACHE, url.pathname, response.clone()),
+              );
             }
             return response;
           })
@@ -178,30 +209,27 @@ self.addEventListener("fetch", (event) => {
         try {
           const response = await fetch(request);
           if (canCache && response.ok && !response.redirected) {
-            const cache = await caches.open(PAGES_CACHE);
-            cache.put(url.pathname + url.search, response.clone());
+            const cacheKey = url.pathname + url.search;
+            event.waitUntil(putInCache(PAGES_CACHE, cacheKey, response.clone()));
           }
           return response;
         } catch {
           const pagesCache = await caches.open(PAGES_CACHE);
           const exactMatch =
-            (await pagesCache.match(url.pathname + url.search)) ||
-            (await pagesCache.match(url.pathname));
+            (await pagesCache.match(url.pathname + url.search, {
+              ignoreVary: true,
+            })) ||
+            (await pagesCache.match(url.pathname, { ignoreVary: true }));
           if (exactMatch) return exactMatch;
 
           const staticCache = await caches.open(STATIC_CACHE);
           const offlineFallback =
-            (await staticCache.match(OFFLINE_URL)) ||
-            (await pagesCache.match(OFFLINE_URL));
+            (await staticCache.match(OFFLINE_URL, { ignoreVary: true })) ||
+            (await pagesCache.match(OFFLINE_URL, { ignoreVary: true }));
           if (offlineFallback) return offlineFallback;
 
-          return new Response(
-            "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>SanPark Offline</title></head><body style='font-family:system-ui,sans-serif;background:#0B0B0D;color:#fff;padding:2rem;text-align:center'><h1>You are offline</h1><p>Reconnect to load SanPark.</p></body></html>",
-            {
-              status: 503,
-              headers: { "Content-Type": "text/html; charset=utf-8" },
-            },
-          );
+          // Return 200 so Android WebView/Chrome renders our fallback instead of a native error page
+          return buildOfflineHtmlResponse();
         }
       })(),
     );
@@ -223,13 +251,13 @@ self.addEventListener("fetch", (event) => {
         try {
           const response = await fetch(request);
           if (response.ok && !response.redirected) {
-            cache.put(request, response.clone());
+            event.waitUntil(putInCache(PAGES_CACHE, request, response.clone()));
           }
           return response;
         } catch {
-          const cached = await cache.match(request);
+          const cached = await cache.match(request, { ignoreVary: true });
           if (cached) return cached;
-          throw new Error("Offline RSC miss");
+          return Response.error();
         }
       })(),
     );
