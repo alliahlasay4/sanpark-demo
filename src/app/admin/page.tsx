@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -240,6 +241,17 @@ export default async function AdminPage() {
       l.approvalStatus === EstablishmentApprovalStatus.APPROVED && l.isActive,
   );
 
+  const pendingPayoutItems = payoutRequests.filter(
+    (p) => p.status === PayoutStatus.PENDING,
+  );
+  const pendingPayoutsAmount = pendingPayoutItems.reduce(
+    (sum, p) => sum + p.amount,
+    0,
+  );
+  const pendingPayoutHostsCount = new Set(
+    pendingPayoutItems.map((p) => p.host.id),
+  ).size;
+
   const metrics = {
     totalGmv: paidAggregate._sum.amount ?? 0,
     totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
@@ -248,9 +260,9 @@ export default async function AdminPage() {
     ).length,
     pendingKycCount: kycDrivers.filter((d) => d.kycStatus === KycStatus.PENDING)
       .length,
-    pendingPayoutsCount: payoutRequests.filter(
-      (p) => p.status === PayoutStatus.PENDING,
-    ).length,
+    pendingPayoutsCount: pendingPayoutItems.length,
+    pendingPayoutsAmount,
+    pendingPayoutHostsCount,
     activeLotsCount: activeApprovedLots.length,
     totalCapacity: activeApprovedLots.reduce((sum, l) => sum + l.totalSlots, 0),
     totalOccupied: activeApprovedLots.reduce(
@@ -264,21 +276,7 @@ export default async function AdminPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
       <main className="flex-1 pb-24 md:pb-12">
-        <div className="bg-[#0B0B0D] px-4 py-8 text-white sm:px-6">
-          <div className="mx-auto max-w-7xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
-              Platform Governance
-            </span>
-            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              SanPark Admin Governance Dashboard
-            </h1>
-            <p className="mt-1 text-sm text-zinc-400 sm:text-base">
-              Approve parking listings, verify driver KYC documents, resolve booking disputes, process host payouts, and manage platform commission.
-            </p>
-          </div>
-        </div>
-
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+        <Suspense fallback={null}>
           <AdminDashboardClient
             initialMetrics={metrics}
             initialEstablishments={establishmentsWithMeta}
@@ -304,7 +302,7 @@ export default async function AdminPage() {
               createdAt: u.createdAt.toISOString(),
             }))}
           />
-        </div>
+        </Suspense>
       </main>
       <Footer />
     </div>

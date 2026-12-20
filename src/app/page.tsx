@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { BookingStatus, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
@@ -18,12 +19,19 @@ import type {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  const session = await getSessionUser();
+  if (session?.role === Role.HOST) {
+    redirect("/host");
+  }
+  if (session?.role === Role.ADMIN) {
+    redirect("/admin");
+  }
+
   scheduleExpireStaleHolds();
   const defaultWindow = getDefaultBookingWindow();
   const now = new Date();
 
-  const [session, lots, occupiedMap] = await Promise.all([
-    getSessionUser(),
+  const [lots, occupiedMap] = await Promise.all([
     prisma.establishment.findMany({
       where: PUBLIC_ESTABLISHMENT_WHERE,
       orderBy: { hourlyRate: "asc" },

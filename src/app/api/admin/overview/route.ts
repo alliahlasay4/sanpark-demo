@@ -205,6 +205,17 @@ export async function GET() {
         l.approvalStatus === EstablishmentApprovalStatus.APPROVED && l.isActive,
     );
 
+    const pendingPayoutItems = payoutRequests.filter(
+      (p) => p.status === PayoutStatus.PENDING,
+    );
+    const pendingPayoutsAmount = pendingPayoutItems.reduce(
+      (sum, p) => sum + p.amount,
+      0,
+    );
+    const pendingPayoutHostsCount = new Set(
+      pendingPayoutItems.map((p) => p.host.id),
+    ).size;
+
     const metrics = {
       totalGmv: paidAggregate._sum.amount ?? 0,
       totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
@@ -214,9 +225,9 @@ export async function GET() {
       pendingKycCount: kycDrivers.filter(
         (d) => d.kycStatus === KycStatus.PENDING,
       ).length,
-      pendingPayoutsCount: payoutRequests.filter(
-        (p) => p.status === PayoutStatus.PENDING,
-      ).length,
+      pendingPayoutsCount: pendingPayoutItems.length,
+      pendingPayoutsAmount,
+      pendingPayoutHostsCount,
       activeLotsCount: activeApprovedLots.length,
       totalCapacity: activeApprovedLots.reduce(
         (sum, l) => sum + l.totalSlots,

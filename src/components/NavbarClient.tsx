@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Building2, CalendarCheck, ChevronDown, Home, LogOut, MapPin, Settings, ShieldCheck, User, Wallet } from "lucide-react";
+import { Banknote, Building2, CalendarCheck, ChevronDown, Home, LayoutDashboard, LogOut, MapPin, QrCode, Scale, Settings, ShieldCheck, User, Users, Wallet } from "lucide-react";
 import { formatPeso } from "@/lib/format";
 import { clearOfflinePasses } from "@/lib/offline-passes";
 
@@ -13,14 +13,43 @@ interface NavbarUser {
   email: string;
   role: "DRIVER" | "HOST" | "ADMIN";
   walletBalance: number;
+  hostBalance: number;
 }
 
-export function NavbarClient({ user }: { user: NavbarUser | null }) {
+export function NavbarClient({
+  user,
+  adminPendingCounts = null,
+}: {
+  user: NavbarUser | null;
+  adminPendingCounts?: { approvals: number; payouts: number } | null;
+}) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const tab = searchParams.get("tab");
+  const isHostDashboard =
+    pathname === "/host" &&
+    tab !== "gate" &&
+    tab !== "lots" &&
+    tab !== "earnings";
+  const isHostGate = pathname === "/host" && tab === "gate";
+  const isHostLots = pathname === "/host" && tab === "lots";
+  const isHostEarnings = pathname === "/host" && tab === "earnings";
+
+  const isAdminDashboard =
+    pathname === "/admin" &&
+    tab !== "approvals" &&
+    tab !== "disputes" &&
+    tab !== "payouts" &&
+    tab !== "users";
+  const isAdminApprovals = pathname === "/admin" && tab === "approvals";
+  const isAdminDisputes = pathname === "/admin" && tab === "disputes";
+  const isAdminPayouts = pathname === "/admin" && tab === "payouts";
+  const isAdminUsers = pathname === "/admin" && tab === "users";
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -51,8 +80,7 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
     }
   }
 
-  const linkClass = (href: string) => {
-    const active = pathname === href || (href !== "/" && pathname.startsWith(href));
+  const navLinkClass = (active: boolean) => {
     return `inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
       active
         ? "bg-white/12 text-white border border-white/15"
@@ -60,38 +88,90 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
     }`;
   };
 
+  const linkClass = (href: string) =>
+    navLinkClass(pathname === href || (href !== "/" && pathname.startsWith(href)));
+
   return (
     <>
       <nav className="hidden md:flex items-center gap-1.5" aria-label="Main navigation">
-        <Link href="/" className={linkClass("/")}>
-          <Home className="h-4 w-4 text-[#FE181A]" />
-          <span>Home</span>
-        </Link>
+        {user?.role === "HOST" ? (
+          <>
+            <Link href="/host" className={navLinkClass(isHostDashboard)}>
+              <LayoutDashboard className="h-4 w-4 text-[#FE181A]" />
+              <span>Dashboard</span>
+            </Link>
 
-        <Link href="/explore" className={linkClass("/explore")}>
-          <MapPin className="h-4 w-4 text-[#FE181A]" />
-          <span>Find Parking</span>
-        </Link>
+            <Link href="/host?tab=gate" className={navLinkClass(isHostGate)}>
+              <QrCode className="h-4 w-4 text-[#FE181A]" />
+              <span>Gate &amp; Bookings</span>
+            </Link>
 
-        {user?.role === "DRIVER" && (
-          <Link href="/bookings" className={linkClass("/bookings")}>
-            <CalendarCheck className="h-4 w-4 text-[#FE181A]" />
-            <span>My Bookings</span>
-          </Link>
-        )}
+            <Link href="/host?tab=lots" className={navLinkClass(isHostLots)}>
+              <Building2 className="h-4 w-4 text-[#FE181A]" />
+              <span>My Parking Lots</span>
+            </Link>
 
-        {user?.role === "HOST" && (
-          <Link href="/host" className={linkClass("/host")}>
-            <Building2 className="h-4 w-4 text-[#FE181A]" />
-            <span>Host Dashboard</span>
-          </Link>
-        )}
+            <Link href="/host?tab=earnings" className={navLinkClass(isHostEarnings)}>
+              <Wallet className="h-4 w-4 text-[#FE181A]" />
+              <span>Earnings &amp; Payouts</span>
+            </Link>
+          </>
+        ) : user?.role === "ADMIN" ? (
+          <>
+            <Link href="/admin" className={navLinkClass(isAdminDashboard)}>
+              <LayoutDashboard className="h-4 w-4 text-[#FE181A]" />
+              <span>Dashboard</span>
+            </Link>
 
-        {user?.role === "ADMIN" && (
-          <Link href="/admin" className={linkClass("/admin")}>
-            <ShieldCheck className="h-4 w-4 text-[#FE181A]" />
-            <span>Admin Dashboard</span>
-          </Link>
+            <Link href="/admin?tab=approvals" className={navLinkClass(isAdminApprovals)}>
+              <ShieldCheck className="h-4 w-4 text-[#FE181A]" />
+              <span>Approvals</span>
+              {(adminPendingCounts?.approvals ?? 0) > 0 && (
+                <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {adminPendingCounts?.approvals}
+                </span>
+              )}
+            </Link>
+
+            <Link href="/admin?tab=disputes" className={navLinkClass(isAdminDisputes)}>
+              <Scale className="h-4 w-4 text-[#FE181A]" />
+              <span>Disputes</span>
+            </Link>
+
+            <Link href="/admin?tab=payouts" className={navLinkClass(isAdminPayouts)}>
+              <Banknote className="h-4 w-4 text-[#FE181A]" />
+              <span>Payouts</span>
+              {(adminPendingCounts?.payouts ?? 0) > 0 && (
+                <span className="rounded-full bg-[#FE181A] px-2 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {adminPendingCounts?.payouts}
+                </span>
+              )}
+            </Link>
+
+            <Link href="/admin?tab=users" className={navLinkClass(isAdminUsers)}>
+              <Users className="h-4 w-4 text-[#FE181A]" />
+              <span>Users</span>
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/" className={linkClass("/")}>
+              <Home className="h-4 w-4 text-[#FE181A]" />
+              <span>Home</span>
+            </Link>
+
+            <Link href="/explore" className={linkClass("/explore")}>
+              <MapPin className="h-4 w-4 text-[#FE181A]" />
+              <span>Find Parking</span>
+            </Link>
+
+            {user?.role === "DRIVER" && (
+              <Link href="/bookings" className={linkClass("/bookings")}>
+                <CalendarCheck className="h-4 w-4 text-[#FE181A]" />
+                <span>My Bookings</span>
+              </Link>
+            )}
+          </>
         )}
       </nav>
 
@@ -149,6 +229,17 @@ export function NavbarClient({ user }: { user: NavbarUser | null }) {
                     >
                       <User className="h-4 w-4 text-[#FE181A]" />
                       <span>Profile &amp; Vehicles</span>
+                    </Link>
+                  )}
+                  {(user.role === "HOST" || user.role === "ADMIN") && (
+                    <Link
+                      href="/explore"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] transition hover:bg-[#F5F5F7]"
+                    >
+                      <MapPin className="h-4 w-4 text-[#FE181A]" />
+                      <span>View Marketplace</span>
                     </Link>
                   )}
                   <Link

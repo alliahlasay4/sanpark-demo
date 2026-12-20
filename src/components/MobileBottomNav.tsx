@@ -4,15 +4,23 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Banknote,
   Building2,
+  CalendarCheck,
   ChevronsRight,
   Home,
+  LayoutDashboard,
   LogOut,
+  MapPin,
+  Menu,
   Navigation,
+  QrCode,
+  Scale,
   Settings,
   ShieldCheck,
   Ticket,
   User,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -26,15 +34,50 @@ interface MobileBottomNavProps {
     email: string;
     role: "DRIVER" | "HOST" | "ADMIN";
     walletBalance: number;
+    hostBalance: number;
   } | null;
+  adminPendingCounts?: { approvals: number; payouts: number } | null;
 }
 
-export function MobileBottomNav({ user }: MobileBottomNavProps) {
+export function MobileBottomNav({
+  user,
+  adminPendingCounts = null,
+}: MobileBottomNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const isAdmin = user?.role === "ADMIN";
+  const isHost = user?.role === "HOST";
+  const currentTab = searchParams.get("tab");
+  const isAdminHome =
+    pathname === "/admin" &&
+    currentTab !== "approvals" &&
+    currentTab !== "disputes" &&
+    currentTab !== "payouts" &&
+    currentTab !== "users";
+  const isAdminApprovals = pathname === "/admin" && currentTab === "approvals";
+  const isAdminPayouts = pathname === "/admin" && currentTab === "payouts";
+  const isAdminMenuActive =
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/explore") ||
+    (pathname === "/admin" &&
+      (currentTab === "disputes" || currentTab === "users"));
+
+  const isHostScan = pathname === "/host" && searchParams.get("scan") === "1";
+  const isHostHome =
+    pathname === "/host" &&
+    currentTab !== "gate" &&
+    currentTab !== "lots" &&
+    currentTab !== "earnings";
+  const isHostGate = pathname === "/host" && currentTab === "gate" && !isHostScan;
+  const isHostLots = pathname === "/host" && currentTab === "lots";
+  const isHostAccountActive =
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/explore") ||
+    (pathname === "/host" && currentTab === "earnings");
 
   const isExplore = pathname === "/explore";
   const isMapView = isExplore && searchParams.get("view") === "map";
@@ -101,76 +144,214 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
         aria-label="Mobile quick navigation"
         className="no-print md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/90 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(11,11,13,0.08)]"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-2">
-          <Link
-            href="/"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              isHome ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
-            }`}
-          >
-            <Home className="h-5 w-5" />
-            <span>Home</span>
-          </Link>
+        <div
+          className={`mx-auto grid h-16 max-w-md items-center px-2 ${
+            isAdmin ? "grid-cols-4" : "grid-cols-5"
+          }`}
+        >
+          {isAdmin ? (
+            <>
+              <Link
+                href="/admin"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isAdminHome
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <LayoutDashboard className="h-5 w-5" />
+                <span>Dashboard</span>
+              </Link>
 
-          <Link
-            href="/bookings"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              isPasses ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
-            }`}
-          >
-            <Ticket className="h-5 w-5" />
-            <span>Passes</span>
-          </Link>
+              <Link
+                href="/admin?tab=approvals"
+                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isAdminApprovals
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <span className="relative">
+                  <ShieldCheck className="h-5 w-5" />
+                  {(adminPendingCounts?.approvals ?? 0) > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FE181A] px-1 text-[10px] font-bold leading-none text-white">
+                      {adminPendingCounts?.approvals}
+                    </span>
+                  )}
+                </span>
+                <span>Approvals</span>
+              </Link>
 
-          <div className="flex justify-center">
-            <Link
-              href="/explore"
-              aria-label="Find Parking"
-              className={`-mt-6 flex h-14 w-14 items-center justify-center rounded-full text-white ring-4 ring-white transition active:scale-95 ${
-                isExplore && !isMapView
-                  ? "bg-[#D91012] shadow-[0_8px_24px_rgba(254,24,26,0.5)]"
-                  : "bg-[#FE181A] shadow-[0_8px_20px_rgba(254,24,26,0.42)] hover:bg-[#D91012]"
-              }`}
-            >
-              <ChevronsRight className="h-7 w-7 stroke-[2.4]" />
-            </Link>
-          </div>
+              <Link
+                href="/admin?tab=payouts"
+                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isAdminPayouts
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <span className="relative">
+                  <Banknote className="h-5 w-5" />
+                  {(adminPendingCounts?.payouts ?? 0) > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FE181A] px-1 text-[10px] font-bold leading-none text-white">
+                      {adminPendingCounts?.payouts}
+                    </span>
+                  )}
+                </span>
+                <span>Payouts</span>
+              </Link>
 
-          <Link
-            href="/explore?view=map"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              isMapView ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
-            }`}
-          >
-            <Navigation className="h-5 w-5" />
-            <span>Map</span>
-          </Link>
+              <button
+                type="button"
+                onClick={() => dialogRef.current?.showModal()}
+                className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isAdminMenuActive
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Menu className="h-5 w-5" />
+                <span>Menu</span>
+              </button>
+            </>
+          ) : isHost ? (
+            <>
+              <Link
+                href="/host"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isHostHome
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Home className="h-5 w-5" />
+                <span>Home</span>
+              </Link>
 
-          {user ? (
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.showModal()}
-              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-                isAccountActive
-                  ? "text-[#FE181A]"
-                  : "text-zinc-500 hover:text-[#0B0B0D]"
-              }`}
-            >
-              <User className="h-5 w-5" />
-              <span>Account</span>
-            </button>
+              <Link
+                href="/host?tab=gate"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isHostGate
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <CalendarCheck className="h-5 w-5" />
+                <span>Gate</span>
+              </Link>
+
+              <div className="flex justify-center">
+                <Link
+                  href="/host?tab=gate&scan=1"
+                  aria-label="Scan QR Pass"
+                  className={`-mt-6 flex h-14 w-14 items-center justify-center rounded-full text-white ring-4 ring-white transition active:scale-95 ${
+                    isHostScan
+                      ? "bg-[#D91012] shadow-[0_8px_24px_rgba(254,24,26,0.5)]"
+                      : "bg-[#FE181A] shadow-[0_8px_20px_rgba(254,24,26,0.42)] hover:bg-[#D91012]"
+                  }`}
+                >
+                  <QrCode className="h-6 w-6 stroke-[2.2]" />
+                </Link>
+              </div>
+
+              <Link
+                href="/host?tab=lots"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isHostLots
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Building2 className="h-5 w-5" />
+                <span>Lots</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => dialogRef.current?.showModal()}
+                className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isHostAccountActive
+                    ? "text-[#FE181A]"
+                    : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <User className="h-5 w-5" />
+                <span>Account</span>
+              </button>
+            </>
           ) : (
-            <Link
-              href="/login"
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-                isAccountActive
-                  ? "text-[#FE181A]"
-                  : "text-zinc-500 hover:text-[#0B0B0D]"
-              }`}
-            >
-              <User className="h-5 w-5" />
-              <span>Account</span>
-            </Link>
+            <>
+              <Link
+                href="/"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isHome ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Home className="h-5 w-5" />
+                <span>Home</span>
+              </Link>
+
+              <Link
+                href="/bookings"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isPasses ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Ticket className="h-5 w-5" />
+                <span>Passes</span>
+              </Link>
+
+              <div className="flex justify-center">
+                <Link
+                  href="/explore"
+                  aria-label="Find Parking"
+                  className={`-mt-6 flex h-14 w-14 items-center justify-center rounded-full text-white ring-4 ring-white transition active:scale-95 ${
+                    isExplore && !isMapView
+                      ? "bg-[#D91012] shadow-[0_8px_24px_rgba(254,24,26,0.5)]"
+                      : "bg-[#FE181A] shadow-[0_8px_20px_rgba(254,24,26,0.42)] hover:bg-[#D91012]"
+                  }`}
+                >
+                  <ChevronsRight className="h-7 w-7 stroke-[2.4]" />
+                </Link>
+              </div>
+
+              <Link
+                href="/explore?view=map"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  isMapView ? "text-[#FE181A]" : "text-zinc-500 hover:text-[#0B0B0D]"
+                }`}
+              >
+                <Navigation className="h-5 w-5" />
+                <span>Map</span>
+              </Link>
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => dialogRef.current?.showModal()}
+                  className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                    isAccountActive
+                      ? "text-[#FE181A]"
+                      : "text-zinc-500 hover:text-[#0B0B0D]"
+                  }`}
+                >
+                  <User className="h-5 w-5" />
+                  <span>Account</span>
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                    isAccountActive
+                      ? "text-[#FE181A]"
+                      : "text-zinc-500 hover:text-[#0B0B0D]"
+                  }`}
+                >
+                  <User className="h-5 w-5" />
+                  <span>Account</span>
+                </Link>
+              )}
+            </>
           )}
         </div>
       </nav>
@@ -267,31 +448,74 @@ export function MobileBottomNav({ user }: MobileBottomNavProps) {
             )}
 
             {user.role === "HOST" && (
-              <Link
-                href="/host"
-                onClick={() => dialogRef.current?.close()}
-                className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-              >
-                <span className="flex items-center gap-3">
-                  <Building2 className="h-5 w-5 text-[#FE181A]" />
-                  <span>Host Dashboard</span>
-                </span>
-                <ChevronsRight className="h-5 w-5 text-zinc-400" />
-              </Link>
+              <>
+                <Link
+                  href="/host?tab=earnings"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Wallet className="h-5 w-5 text-[#FE181A]" />
+                    <span>Earnings &amp; Payouts</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-[#0B0B0D]">
+                    {formatPeso(user.hostBalance)}
+                    <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                  </span>
+                </Link>
+
+                <Link
+                  href="/explore"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <MapPin className="h-5 w-5 text-[#FE181A]" />
+                    <span>View Marketplace</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+              </>
             )}
 
             {user.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                onClick={() => dialogRef.current?.close()}
-                className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
-              >
-                <span className="flex items-center gap-3">
-                  <ShieldCheck className="h-5 w-5 text-[#FE181A]" />
-                  <span>Admin Dashboard</span>
-                </span>
-                <ChevronsRight className="h-5 w-5 text-zinc-400" />
-              </Link>
+              <>
+                <Link
+                  href="/admin?tab=disputes"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Scale className="h-5 w-5 text-[#FE181A]" />
+                    <span>Bookings &amp; Disputes</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+
+                <Link
+                  href="/admin?tab=users"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Users className="h-5 w-5 text-[#FE181A]" />
+                    <span>Users</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+
+                <Link
+                  href="/explore"
+                  onClick={() => dialogRef.current?.close()}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-zinc-200 bg-[#F5F5F7] px-4 py-3 text-base font-semibold text-[#0B0B0D] hover:border-[#FE181A]"
+                >
+                  <span className="flex items-center gap-3">
+                    <MapPin className="h-5 w-5 text-[#FE181A]" />
+                    <span>View Marketplace</span>
+                  </span>
+                  <ChevronsRight className="h-5 w-5 text-zinc-400" />
+                </Link>
+              </>
             )}
 
             <Link
