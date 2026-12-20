@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Clock,
-  ExternalLink,
   Info,
   MapPin,
+  Navigation,
   ShieldCheck,
   Umbrella,
   Users,
@@ -27,6 +27,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BookingWidget } from "@/components/BookingWidget";
+import { LotPhotoGallery } from "@/components/LotPhotoGallery";
 import { SingleLotMap } from "@/components/SingleLotMap";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +59,10 @@ export default async function ParkingDetailPage({
         host: {
           select: { id: true, name: true, accountStatus: true },
         },
+        images: {
+          select: { id: true, sortOrder: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        },
       },
     }),
     getSessionUser(),
@@ -82,6 +87,11 @@ export default async function ParkingDetailPage({
     hoursVal,
   );
   const availableSlots = await getAvailableSlots(lot, startTime, endTime);
+
+  const galleryUrls =
+    lot.images.length > 0
+      ? lot.images.map((img) => `/api/establishments/${lot.id}/images/${img.id}`)
+      : [lot.imageUrl];
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
@@ -120,16 +130,11 @@ export default async function ParkingDetailPage({
           {/* Left Column: Facility Details */}
           <div className="lg:col-span-7 space-y-6">
             <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
-              <div className="relative h-56 w-full border-b border-zinc-100 bg-[#F4F4F6] sm:h-68">
-                <img
-                  src={lot.imageUrl}
-                  alt={lot.name}
-                  className="h-full w-full object-cover"
-                />
-                <span className="absolute left-4 top-4 rounded-full bg-[#0B0B0D] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
-                  {lot.area}
-                </span>
-              </div>
+              <LotPhotoGallery
+                name={lot.name}
+                area={lot.area}
+                images={galleryUrls}
+              />
 
               <div className="p-6 sm:p-7">
                 <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0B0D] sm:text-3xl">
@@ -174,19 +179,21 @@ export default async function ParkingDetailPage({
                   </p>
                 </div>
 
-                <div className="mt-5 rounded-2xl bg-[#0B0B0D] p-4 text-white">
-                  <div className="flex items-start gap-3">
-                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#FE181A]" />
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-white">
-                        Entry & Gate Instructions
-                      </h3>
-                      <p className="mt-1 text-sm text-zinc-300">
-                        {lot.instructions}
-                      </p>
+                {lot.instructions.trim().length > 0 && (
+                  <div className="mt-5 rounded-2xl bg-[#0B0B0D] p-4 text-white">
+                    <div className="flex items-start gap-3">
+                      <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#FE181A]" />
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-white">
+                          Entry &amp; Gate Instructions
+                        </h3>
+                        <p className="mt-1 text-sm text-zinc-300">
+                          {lot.instructions}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 
@@ -196,13 +203,17 @@ export default async function ParkingDetailPage({
                   Location Map
                 </h2>
                 <a
-                  href={getGoogleMapsDirectionsUrl(lot.lat, lot.lng)}
+                  href={getGoogleMapsDirectionsUrl(
+                    lot.lat,
+                    lot.lng,
+                    lot.driveUrl,
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-zinc-200 bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-bold text-[#0B0B0D] transition hover:border-[#FE181A] hover:text-[#D91012]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FE181A] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#D91012]"
                 >
-                  <span>Open in Google Maps</span>
-                  <ExternalLink className="h-3.5 w-3.5 text-[#FE181A]" />
+                  <Navigation className="h-3.5 w-3.5" />
+                  <span>Get Directions</span>
                 </a>
               </div>
               <SingleLotMap name={lot.name} lat={lot.lat} lng={lot.lng} />

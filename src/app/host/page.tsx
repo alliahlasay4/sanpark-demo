@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BookingStatus, EstablishmentApprovalStatus, Role } from "@prisma/client";
@@ -58,6 +59,12 @@ export default async function HostPage() {
       prisma.establishment.findMany({
         where: { hostId: user.id },
         orderBy: { createdAt: "desc" },
+        include: {
+          images: {
+            select: { id: true, fileName: true, sortOrder: true },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          },
+        },
       }),
       prisma.booking.findMany({
         where: {
@@ -138,7 +145,14 @@ export default async function HostPage() {
       adminNote: lot.adminNote,
       description: lot.description,
       instructions: lot.instructions,
+      googleMapsUrl: lot.googleMapsUrl,
+      driveUrl: lot.driveUrl,
       imageUrl: lot.imageUrl,
+      images: lot.images.map((img) => ({
+        id: img.id,
+        fileName: img.fileName,
+        url: `/api/establishments/${lot.id}/images/${img.id}`,
+      })),
       occupiedNow,
       availableNow: Math.max(0, lot.totalSlots - occupiedNow),
     };
@@ -228,21 +242,7 @@ export default async function HostPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#0B0B0D]">
       <Navbar />
       <main className="flex-1 pb-24 md:pb-12">
-        <div className="bg-[#0B0B0D] px-4 py-8 text-white sm:px-6">
-          <div className="mx-auto max-w-7xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
-              Host Operations
-            </span>
-            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Parking Host Dashboard
-            </h1>
-            <p className="mt-1 text-sm text-zinc-400 sm:text-base">
-              Run gate check-ins and check-outs for your lots, manage pricing and capacity, and request payouts from your settled net balance.
-            </p>
-          </div>
-        </div>
-
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+        <Suspense fallback={null}>
           <HostDashboardClient
             initialMetrics={metrics}
             initialBookings={serializedBookings}
@@ -258,7 +258,7 @@ export default async function HostPage() {
               updatedAt: p.updatedAt.toISOString(),
             }))}
           />
-        </div>
+        </Suspense>
       </main>
       <Footer />
     </div>

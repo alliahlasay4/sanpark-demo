@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowRight,
   Banknote,
-  Building2,
   CheckCircle2,
   ExternalLink,
   LogIn,
@@ -24,6 +24,11 @@ import {
   formatPeso,
   formatTimeRange,
 } from "@/lib/format";
+import {
+  LotPhotoUploader,
+  type CoverSelection,
+  type ExistingLotImage,
+} from "./LotPhotoUploader";
 import { QrGateScannerModal } from "./QrGateScannerModal";
 
 export interface HostBookingItem {
@@ -93,7 +98,10 @@ export interface HostLotItem {
   adminNote: string | null;
   description: string;
   instructions: string;
+  googleMapsUrl: string | null;
+  driveUrl: string | null;
   imageUrl: string;
+  images: ExistingLotImage[];
   occupiedNow: number;
   availableNow: number;
 }
@@ -160,7 +168,13 @@ export function HostDashboardClient({
   initialPayouts,
 }: HostDashboardClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"gate" | "lots" | "earnings">("gate");
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const activeTab: "overview" | "gate" | "lots" | "earnings" =
+    rawTab === "gate" || rawTab === "lots" || rawTab === "earnings"
+      ? rawTab
+      : "overview";
+
   const [metrics, setMetrics] = useState<HostMetrics>(initialMetrics);
   const [bookings, setBookings] = useState<HostBookingItem[]>(initialBookings);
   const [lots, setLots] = useState<HostLotItem[]>(initialLots);
@@ -170,10 +184,22 @@ export function HostDashboardClient({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLotFilter, setSelectedLotFilter] = useState<string>("ALL");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [scannerOpen, setScannerOpen] = useState(false);
+  const [manualScannerOpen, setManualScannerOpen] = useState(false);
+  const isUrlScan = searchParams.get("scan") === "1";
+  const scannerOpen = manualScannerOpen || isUrlScan;
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  function handleCloseScanner() {
+    setManualScannerOpen(false);
+    if (isUrlScan) {
+      const nextParams = new URLSearchParams(searchParams.toString());
+      nextParams.delete("scan");
+      const qs = nextParams.toString();
+      window.history.replaceState(null, "", qs ? `/host?${qs}` : "/host");
+    }
+  }
 
   // Add lot form state
   const [showAddLot, setShowAddLot] = useState(false);
@@ -181,8 +207,7 @@ export function HostDashboardClient({
     name: "",
     area: "San Juan",
     address: "",
-    lat: "14.6035",
-    lng: "121.0390",
+    googleMapsUrl: "",
     hourlyRate: "50",
     motorcycleRate: "25",
     totalSlots: "15",
@@ -193,8 +218,10 @@ export function HostDashboardClient({
     hasCctv: true,
     hasPwdAccess: false,
     description: "",
-    instructions: "Show your SanPark QR pass to the gate attendant on arrival.",
+    instructions: "",
   });
+  const [newLotFiles, setNewLotFiles] = useState<File[]>([]);
+  const [newLotCover, setNewLotCover] = useState<CoverSelection>(null);
 
   // Edit lot modal state
   const [editingLot, setEditingLot] = useState<HostLotItem | null>(null);
@@ -202,8 +229,7 @@ export function HostDashboardClient({
     name: "",
     area: "",
     address: "",
-    lat: "",
-    lng: "",
+    googleMapsUrl: "",
     hourlyRate: "",
     motorcycleRate: "",
     totalSlots: "",
@@ -216,6 +242,9 @@ export function HostDashboardClient({
     hasCctv: true,
     hasPwdAccess: false,
   });
+  const [editNewFiles, setEditNewFiles] = useState<File[]>([]);
+  const [editRemovedImageIds, setEditRemovedImageIds] = useState<string[]>([]);
+  const [editCover, setEditCover] = useState<CoverSelection>(null);
 
   // Payout form state
   const [payoutAmount, setPayoutAmount] = useState("");
@@ -277,7 +306,7 @@ export function HostDashboardClient({
   async function handleQuickCheckOut(booking: HostBookingItem) {
     clearAlerts();
     if (booking.isOpenTime) {
-      setScannerOpen(true);
+      setManualScannerOpen(true);
       return;
     }
     setBusyId(booking.id);
@@ -358,17 +387,30 @@ export function HostDashboardClient({
     clearAlerts();
     setBusyId("create-lot");
     try {
+      const formData = new FormData();
+      formData.append("name", newLot.name.trim());
+      formData.append("area", newLot.area.trim());
+      formData.append("address", newLot.address.trim());
+      formData.append("googleMapsUrl", newLot.googleMapsUrl.trim());
+      formData.append("hourlyRate", newLot.hourlyRate);
+      formData.append("motorcycleRate", newLot.motorcycleRate);
+      formData.append("totalSlots", newLot.totalSlots);
+      formData.append("openTime", newLot.openTime);
+      formData.append("closeTime", newLot.closeTime);
+      formData.append("isCovered", String(newLot.isCovered));
+      formData.append("supportsMotorcycle", String(newLot.supportsMotorcycle));
+      formData.append("hasCctv", String(newLot.hasCctv));
+      formData.append("hasPwdAccess", String(newLot.hasPwdAccess));
+      formData.append("description", newLot.description.trim());
+      formData.append("instructions", newLot.instructions.trim());
+      if (newLotCover?.kind === "new") {
+        formData.append("coverNewIndex", String(newLotCover.index));
+      }
+      newLotFiles.forEach((file) => formData.append("photos", file));
+
       const res = await fetch("/api/host/establishments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...newLot,
-          lat: Number(newLot.lat),
-          lng: Number(newLot.lng),
-          hourlyRate: Number(newLot.hourlyRate),
-          motorcycleRate: Number(newLot.motorcycleRate),
-          totalSlots: Number(newLot.totalSlots),
-        }),
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -380,8 +422,7 @@ export function HostDashboardClient({
         name: "",
         area: "San Juan",
         address: "",
-        lat: "14.6035",
-        lng: "121.0390",
+        googleMapsUrl: "",
         hourlyRate: "50",
         motorcycleRate: "25",
         totalSlots: "15",
@@ -392,9 +433,10 @@ export function HostDashboardClient({
         hasCctv: true,
         hasPwdAccess: false,
         description: "",
-        instructions:
-          "Show your SanPark QR pass to the gate attendant on arrival.",
+        instructions: "",
       });
+      setNewLotFiles([]);
+      setNewLotCover(null);
       setFeedback(
         "Listing submitted! It is now Pending Admin Approval before appearing publicly on the map.",
       );
@@ -435,8 +477,7 @@ export function HostDashboardClient({
       name: lot.name,
       area: lot.area,
       address: lot.address,
-      lat: String(lot.lat),
-      lng: String(lot.lng),
+      googleMapsUrl: lot.googleMapsUrl ?? "",
       hourlyRate: String(lot.hourlyRate),
       motorcycleRate: String(lot.motorcycleRate),
       totalSlots: String(lot.totalSlots),
@@ -449,6 +490,11 @@ export function HostDashboardClient({
       hasCctv: lot.hasCctv,
       hasPwdAccess: lot.hasPwdAccess,
     });
+    setEditNewFiles([]);
+    setEditRemovedImageIds([]);
+    setEditCover(
+      lot.images.length > 0 ? { kind: "existing", id: lot.images[0].id } : null,
+    );
   }
 
   async function handleSaveLotEdit(e: React.FormEvent) {
@@ -457,27 +503,35 @@ export function HostDashboardClient({
     clearAlerts();
     setBusyId(editingLot.id);
     try {
+      const formData = new FormData();
+      formData.append("name", editForm.name.trim());
+      formData.append("area", editForm.area.trim());
+      formData.append("address", editForm.address.trim());
+      formData.append("googleMapsUrl", editForm.googleMapsUrl.trim());
+      formData.append("hourlyRate", editForm.hourlyRate);
+      formData.append("motorcycleRate", editForm.motorcycleRate);
+      formData.append("totalSlots", editForm.totalSlots);
+      formData.append("openTime", editForm.openTime);
+      formData.append("closeTime", editForm.closeTime);
+      formData.append("description", editForm.description.trim());
+      formData.append("instructions", editForm.instructions.trim());
+      formData.append("isCovered", String(editForm.isCovered));
+      formData.append("supportsMotorcycle", String(editForm.supportsMotorcycle));
+      formData.append("hasCctv", String(editForm.hasCctv));
+      formData.append("hasPwdAccess", String(editForm.hasPwdAccess));
+      if (editRemovedImageIds.length > 0) {
+        formData.append("removeImageIds", JSON.stringify(editRemovedImageIds));
+      }
+      if (editCover?.kind === "existing") {
+        formData.append("coverImageId", editCover.id);
+      } else if (editCover?.kind === "new") {
+        formData.append("coverNewIndex", String(editCover.index));
+      }
+      editNewFiles.forEach((file) => formData.append("photos", file));
+
       const res = await fetch(`/api/host/establishments/${editingLot.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editForm.name.trim(),
-          area: editForm.area.trim(),
-          address: editForm.address.trim(),
-          lat: Number(editForm.lat),
-          lng: Number(editForm.lng),
-          hourlyRate: Number(editForm.hourlyRate),
-          motorcycleRate: Number(editForm.motorcycleRate),
-          totalSlots: Number(editForm.totalSlots),
-          openTime: editForm.openTime,
-          closeTime: editForm.closeTime,
-          description: editForm.description.trim(),
-          instructions: editForm.instructions.trim(),
-          isCovered: editForm.isCovered,
-          supportsMotorcycle: editForm.supportsMotorcycle,
-          hasCctv: editForm.hasCctv,
-          hasPwdAccess: editForm.hasPwdAccess,
-        }),
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -488,7 +542,7 @@ export function HostDashboardClient({
       setFeedback(
         data.reReviewTriggered
           ? "Changes saved. Because identity or location changed, this listing is now Pending Admin Review."
-          : "Operational settings saved.",
+          : "Listing updated successfully.",
       );
       await refreshOverview();
     } finally {
@@ -528,63 +582,47 @@ export function HostDashboardClient({
     }
   }
 
+  const pendingPayoutCount = payouts.filter((p) => p.status === "PENDING").length;
+
+  const recentBookingsPreview = [...bookings]
+    .sort((a, b) => {
+      const rank = (status: string) =>
+        status === "CHECKED_IN" ? 0 : status === "CONFIRMED" ? 1 : 2;
+      const diff = rank(a.status) - rank(b.status);
+      if (diff !== 0) return diff;
+      return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
+    })
+    .slice(0, 5);
+
   return (
-    <div className="space-y-6">
-      {/* KPI Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Withdrawable Balance
-          </p>
-          <p
-            className={`mt-2 font-mono text-3xl font-extrabold tabular-nums ${
-              metrics.hostBalance < 0 ? "text-rose-700" : "text-[#0B0B0D]"
-            }`}
-          >
-            {formatPeso(metrics.hostBalance)}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Platform commission: {metrics.commissionRatePercent}%
-          </p>
+    <>
+      {activeTab === "overview" && (
+        <div className="bg-[#0B0B0D] px-4 py-8 text-white sm:px-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FE181A]">
+                Host Operations
+              </span>
+              <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Parking Host Dashboard
+              </h1>
+              <p className="mt-1 text-sm text-zinc-400 sm:text-base">
+                Run gate check-ins and check-outs for your lots, manage pricing and capacity, and request payouts from your settled net balance.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setManualScannerOpen(true)}
+              className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(254,24,26,0.35)] transition hover:bg-[#D91012] sm:self-center"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Scan QR Pass</span>
+            </button>
+          </div>
         </div>
+      )}
 
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Pending Earnings
-          </p>
-          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-amber-700">
-            {formatPeso(metrics.pendingEarnings)}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Unlocks once bookings complete
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Checked In Now
-          </p>
-          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-emerald-700">
-            {metrics.checkedInCount}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            {metrics.confirmedCount} upcoming confirmed
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Active Occupancy
-          </p>
-          <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#FE181A]">
-            {metrics.totalOccupied} / {metrics.totalCapacity}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Across approved active lots
-          </p>
-        </div>
-      </div>
-
+      <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       {feedback && (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
@@ -599,47 +637,300 @@ export function HostDashboardClient({
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("gate")}
-          className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-bold transition ${
-            activeTab === "gate"
-              ? "bg-[#0B0B0D] text-white"
-              : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
-          }`}
-        >
-          <QrCode className="h-4 w-4 text-[#FE181A]" />
-          <span>Gate &amp; Bookings</span>
-        </button>
+      {/* TAB 0: Overview Dashboard */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {/* KPI Metrics */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              href="/host?tab=earnings"
+              className="group rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-[#FE181A]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Withdrawable Balance
+                </p>
+                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-[#FE181A]" />
+              </div>
+              <p
+                className={`mt-2 font-mono text-3xl font-extrabold tabular-nums ${
+                  metrics.hostBalance < 0 ? "text-rose-700" : "text-[#0B0B0D]"
+                }`}
+              >
+                {formatPeso(metrics.hostBalance)}
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Platform commission: {metrics.commissionRatePercent}%
+              </p>
+            </Link>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("lots")}
-          className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-bold transition ${
-            activeTab === "lots"
-              ? "bg-[#0B0B0D] text-white"
-              : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
-          }`}
-        >
-          <Building2 className="h-4 w-4 text-[#FE181A]" />
-          <span>My Parking Lots ({lots.length})</span>
-        </button>
+            <Link
+              href="/host?tab=earnings"
+              className="group rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-[#FE181A]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Pending Earnings
+                </p>
+                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-[#FE181A]" />
+              </div>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-amber-700">
+                {formatPeso(metrics.pendingEarnings)}
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                {pendingPayoutCount > 0
+                  ? `${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`
+                  : "Unlocks once bookings complete"}
+              </p>
+            </Link>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("earnings")}
-          className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-bold transition ${
-            activeTab === "earnings"
-              ? "bg-[#0B0B0D] text-white"
-              : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
-          }`}
-        >
-          <Wallet className="h-4 w-4 text-[#FE181A]" />
-          <span>Earnings &amp; Payouts</span>
-        </button>
-      </div>
+            <Link
+              href="/host?tab=gate"
+              className="group rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-[#FE181A]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Checked In Now
+                </p>
+                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-[#FE181A]" />
+              </div>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-emerald-700">
+                {metrics.checkedInCount}
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                {metrics.confirmedCount} upcoming confirmed
+              </p>
+            </Link>
+
+            <Link
+              href="/host?tab=lots"
+              className="group rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-[#FE181A]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  Active Occupancy
+                </p>
+                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-[#FE181A]" />
+              </div>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#FE181A]">
+                {metrics.totalOccupied} / {metrics.totalCapacity}
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                {lots.length} {lots.length === 1 ? "listing" : "listings"} total
+              </p>
+            </Link>
+          </div>
+
+          {/* Summary Grid */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Recent Bookings Preview */}
+            <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm lg:col-span-7">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                    Recent Bookings
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Active check-ins and upcoming arrivals across your lots
+                  </p>
+                </div>
+                <Link
+                  href="/host?tab=gate"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#D91012] hover:underline"
+                >
+                  <span>View all in Gate</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              {recentBookingsPreview.length === 0 ? (
+                <p className="mt-5 rounded-2xl border border-dashed border-zinc-200 bg-[#F5F5F7] py-10 text-center text-sm text-zinc-500">
+                  No reservations yet. New driver bookings will show up here.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-zinc-100">
+                  {recentBookingsPreview.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#0B0B0D]">
+                            {b.referenceCode}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                              b.status === "CONFIRMED" ||
+                              b.status === "CHECKED_IN"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : b.status === "PENDING"
+                                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                                  : "border-zinc-200 bg-zinc-100 text-zinc-600"
+                            }`}
+                          >
+                            {b.status.replace("_", " ")}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-sm font-bold text-[#0B0B0D]">
+                          {b.user.name} ·{" "}
+                          <span className="font-mono text-xs font-semibold text-zinc-600">
+                            {b.vehicleType} {b.plateNumber}
+                          </span>
+                        </p>
+                        <p className="truncate text-xs text-zinc-500">
+                          {b.establishment.name} ·{" "}
+                          {formatTimeRange(b.startTime, b.endTime)}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {b.status === "CONFIRMED" && (
+                          <button
+                            type="button"
+                            disabled={busyId === b.id}
+                            onClick={() => handleQuickCheckIn(b)}
+                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full bg-[#FE181A] px-3.5 text-xs font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                          >
+                            <LogIn className="h-3.5 w-3.5" />
+                            <span>Check In</span>
+                          </button>
+                        )}
+                        {b.status === "CHECKED_IN" && (
+                          <button
+                            type="button"
+                            disabled={busyId === b.id}
+                            onClick={() => handleQuickCheckOut(b)}
+                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full bg-[#0B0B0D] px-3.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-60"
+                          >
+                            <LogOut className="h-3.5 w-3.5" />
+                            <span>
+                              {b.isOpenTime ? "Settle & Exit" : "Check Out"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Lot Occupancy & Revenue Snapshot */}
+            <div className="space-y-6 lg:col-span-5">
+              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                    Lot Occupancy
+                  </h2>
+                  <Link
+                    href="/host?tab=lots"
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#D91012] hover:underline"
+                  >
+                    <span>Manage lots</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {lots.length === 0 ? (
+                  <p className="mt-4 rounded-2xl border border-dashed border-zinc-200 bg-[#F5F5F7] py-8 text-center text-sm text-zinc-500">
+                    No parking lots listed yet.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    {lots.map((lot) => {
+                      const pct =
+                        lot.totalSlots > 0
+                          ? Math.min(
+                              100,
+                              Math.round((lot.occupiedNow / lot.totalSlots) * 100),
+                            )
+                          : 0;
+                      return (
+                        <div key={lot.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-[#0B0B0D]">
+                                {lot.name}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${approvalBadgeClass(lot.approvalStatus)}`}
+                                >
+                                  {lot.approvalStatus}
+                                </span>
+                                {!lot.isActive && (
+                                  <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-600">
+                                    Paused
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-[#0B0B0D]">
+                              {lot.occupiedNow} / {lot.totalSlots}
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                            <div
+                              className="h-full rounded-full bg-[#FE181A] transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF1F1] text-[#FE181A]">
+                    <Wallet className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                      Revenue &amp; Payouts
+                    </h2>
+                    <p className="text-xs text-zinc-500">
+                      Settled earnings snapshot
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="mt-4 space-y-3 border-t border-zinc-100 pt-4 text-sm">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-zinc-600">Total Net Earned (Settled)</dt>
+                    <dd className="font-mono font-extrabold tabular-nums text-[#0B0B0D]">
+                      {formatPeso(metrics.totalNetEarned)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-zinc-600">Pending Earnings</dt>
+                    <dd className="font-mono font-bold tabular-nums text-amber-700">
+                      {formatPeso(metrics.pendingEarnings)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-zinc-600">Pending Payout Requests</dt>
+                    <dd className="font-mono font-bold tabular-nums text-[#0B0B0D]">
+                      {pendingPayoutCount}
+                    </dd>
+                  </div>
+                </dl>
+
+                <Link
+                  href="/host?tab=earnings"
+                  className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#0B0B0D] px-5 text-sm font-bold text-white transition hover:bg-zinc-800"
+                >
+                  <span>Request or view payouts</span>
+                  <ArrowRight className="h-4 w-4 text-[#FE181A]" />
+                </Link>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: Gate & Bookings */}
       {activeTab === "gate" && (
@@ -656,7 +947,7 @@ export function HostDashboardClient({
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <button
                 type="button"
-                onClick={() => setScannerOpen(true)}
+                onClick={() => setManualScannerOpen(true)}
                 className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#D91012]"
               >
                 <QrCode className="h-4 w-4" />
@@ -874,182 +1165,276 @@ export function HostDashboardClient({
           {showAddLot && (
             <form
               onSubmit={handleCreateLot}
-              className="mt-5 space-y-3 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-5"
+              className="mt-5 space-y-6 rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-5 sm:p-6"
             >
               <p className="text-xs font-semibold text-zinc-600">
                 New listings start as <span className="font-bold text-amber-800">PENDING</span> and go live on the public map once approved by SanPark Admin.
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <input
-                  required
-                  placeholder="Parking lot name"
-                  value={newLot.name}
-                  onChange={(e) => setNewLot({ ...newLot, name: e.target.value })}
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
+
+              {/* Section 1: Photos */}
+              <div className="rounded-2xl border border-zinc-200 bg-white/70 p-4">
+                <LotPhotoUploader
+                  newFiles={newLotFiles}
+                  onAddFiles={(files) => {
+                    setNewLotFiles((prev) => {
+                      const next = [...prev, ...files];
+                      if (!newLotCover && next.length > 0) {
+                        setNewLotCover({ kind: "new", index: 0 });
+                      }
+                      return next;
+                    });
+                  }}
+                  onRemoveNew={(idx) => {
+                    setNewLotFiles((prev) => prev.filter((_, i) => i !== idx));
+                    setNewLotCover((prev) => {
+                      if (prev?.kind !== "new") return prev;
+                      if (prev.index === idx) return null;
+                      if (prev.index > idx) {
+                        return { kind: "new", index: prev.index - 1 };
+                      }
+                      return prev;
+                    });
+                  }}
+                  coverSelection={newLotCover}
+                  onSelectCover={(sel) => setNewLotCover(sel)}
                 />
-                <input
-                  required
-                  placeholder="Area / City (e.g. San Juan)"
-                  value={newLot.area}
-                  onChange={(e) => setNewLot({ ...newLot, area: e.target.value })}
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  placeholder="Full street address"
-                  value={newLot.address}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, address: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  type="number"
-                  step="any"
-                  placeholder="Latitude"
-                  value={newLot.lat}
-                  onChange={(e) => setNewLot({ ...newLot, lat: e.target.value })}
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  type="number"
-                  step="any"
-                  placeholder="Longitude"
-                  value={newLot.lng}
-                  onChange={(e) => setNewLot({ ...newLot, lng: e.target.value })}
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  placeholder="Total slots"
-                  value={newLot.totalSlots}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, totalSlots: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  type="number"
-                  min={10}
-                  placeholder="Car rate (PHP/hr)"
-                  value={newLot.hourlyRate}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, hourlyRate: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <input
-                  required
-                  type="number"
-                  min={5}
-                  placeholder="Motorcycle rate (PHP/hr)"
-                  value={newLot.motorcycleRate}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, motorcycleRate: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    required
-                    placeholder="Open (06:00)"
-                    value={newLot.openTime}
-                    onChange={(e) =>
-                      setNewLot({ ...newLot, openTime: e.target.value })
-                    }
-                    className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                  />
-                  <input
-                    required
-                    placeholder="Close (22:00)"
-                    value={newLot.closeTime}
-                    onChange={(e) =>
-                      setNewLot({ ...newLot, closeTime: e.target.value })
-                    }
-                    className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm focus:border-[#FE181A] focus:outline-none"
-                  />
+              </div>
+
+              {/* Section 2: Basic Info */}
+              <div className="space-y-3 border-t border-zinc-200 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Basic Information
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Parking Lot Name *
+                    <input
+                      required
+                      placeholder="e.g. Greenhills North Annex Parking"
+                      value={newLot.name}
+                      onChange={(e) => setNewLot({ ...newLot, name: e.target.value })}
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Area / City *
+                    <input
+                      required
+                      placeholder="e.g. San Juan"
+                      value={newLot.area}
+                      onChange={(e) => setNewLot({ ...newLot, area: e.target.value })}
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600 sm:col-span-2">
+                    Full Street Address *
+                    <input
+                      required
+                      placeholder="Street, Barangay, City"
+                      value={newLot.address}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, address: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="Description (e.g. Shaded driveway spaces near MRT...)"
-                  value={newLot.description}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, description: e.target.value })
-                  }
-                  className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="Gate entry instructions"
-                  value={newLot.instructions}
-                  onChange={(e) =>
-                    setNewLot({ ...newLot, instructions: e.target.value })
-                  }
-                  className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-[#FE181A] focus:outline-none"
-                />
+
+              {/* Section 3: Location */}
+              <div className="space-y-3 border-t border-zinc-200 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Location
+                </h3>
+                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                  Google Maps Link *
+                  <input
+                    required
+                    type="url"
+                    placeholder="https://maps.app.goo.gl/... or https://www.google.com/maps/place/..."
+                    value={newLot.googleMapsUrl}
+                    onChange={(e) =>
+                      setNewLot({ ...newLot, googleMapsUrl: e.target.value })
+                    }
+                    className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                  />
+                  <span className="text-[11px] font-normal text-zinc-500">
+                    Paste any Google Maps share or pin link — we automatically extract the exact coordinates and generate the one-tap Drive directions link.
+                  </span>
+                </label>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-zinc-700">
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={newLot.isCovered}
-                    onChange={(e) =>
-                      setNewLot({ ...newLot, isCovered: e.target.checked })
-                    }
-                  />
-                  Covered
-                </label>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={newLot.supportsMotorcycle}
-                    onChange={(e) =>
-                      setNewLot({
-                        ...newLot,
-                        supportsMotorcycle: e.target.checked,
-                      })
-                    }
-                  />
-                  Supports Motorcycles
-                </label>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={newLot.hasCctv}
-                    onChange={(e) =>
-                      setNewLot({ ...newLot, hasCctv: e.target.checked })
-                    }
-                  />
-                  24/7 CCTV
-                </label>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={newLot.hasPwdAccess}
-                    onChange={(e) =>
-                      setNewLot({ ...newLot, hasPwdAccess: e.target.checked })
-                    }
-                  />
-                  PWD Access
-                </label>
-                <button
-                  type="submit"
-                  disabled={busyId === "create-lot"}
-                  className="ml-auto min-h-[44px] cursor-pointer rounded-full bg-[#FE181A] px-6 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
-                >
-                  {busyId === "create-lot"
-                    ? "Submitting..."
-                    : "Submit for Approval"}
-                </button>
+
+              {/* Section 4: Rates, Capacity & Hours */}
+              <div className="space-y-3 border-t border-zinc-200 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Rates, Capacity &amp; Hours
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Total Slots *
+                    <input
+                      required
+                      type="number"
+                      min={1}
+                      placeholder="15"
+                      value={newLot.totalSlots}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, totalSlots: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 font-mono text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Car Rate (PHP/hr) *
+                    <input
+                      required
+                      type="number"
+                      min={10}
+                      placeholder="50"
+                      value={newLot.hourlyRate}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, hourlyRate: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 font-mono text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Motorcycle Rate (PHP/hr) *
+                    <input
+                      required
+                      type="number"
+                      min={5}
+                      placeholder="25"
+                      value={newLot.motorcycleRate}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, motorcycleRate: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 font-mono text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Open Time *
+                    <input
+                      required
+                      placeholder="06:00"
+                      value={newLot.openTime}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, openTime: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 font-mono text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Close Time *
+                    <input
+                      required
+                      placeholder="22:00"
+                      value={newLot.closeTime}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, closeTime: e.target.value })
+                      }
+                      className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 font-mono text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 5: About & Entry Instructions */}
+              <div className="space-y-3 border-t border-zinc-200 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  About &amp; Entry Instructions
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    About this parking lot *
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="Describe the space, surface, landmarks, security, and nearby establishments..."
+                      value={newLot.description}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, description: e.target.value })
+                      }
+                      className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    <span>
+                      Entry &amp; Gate Instructions{" "}
+                      <span className="font-normal text-zinc-400">(optional)</span>
+                    </span>
+                    <textarea
+                      rows={3}
+                      placeholder="Optional — e.g. Show your SanPark QR pass to the gate attendant on arrival."
+                      value={newLot.instructions}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, instructions: e.target.value })
+                      }
+                      className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 6: Amenities & Submit */}
+              <div className="space-y-4 border-t border-zinc-200 pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Amenities
+                </h3>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-zinc-700">
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={newLot.isCovered}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, isCovered: e.target.checked })
+                      }
+                    />
+                    Covered
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={newLot.supportsMotorcycle}
+                      onChange={(e) =>
+                        setNewLot({
+                          ...newLot,
+                          supportsMotorcycle: e.target.checked,
+                        })
+                      }
+                    />
+                    Supports Motorcycles
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={newLot.hasCctv}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, hasCctv: e.target.checked })
+                      }
+                    />
+                    24/7 CCTV
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={newLot.hasPwdAccess}
+                      onChange={(e) =>
+                        setNewLot({ ...newLot, hasPwdAccess: e.target.checked })
+                      }
+                    />
+                    PWD Access
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={busyId === "create-lot"}
+                    className="ml-auto min-h-[44px] cursor-pointer rounded-full bg-[#FE181A] px-6 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                  >
+                    {busyId === "create-lot"
+                      ? "Submitting..."
+                      : "Submit for Approval"}
+                  </button>
+                </div>
               </div>
             </form>
           )}
@@ -1061,26 +1446,41 @@ export function HostDashboardClient({
                 className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#D91012]">
-                        {lot.area}
-                      </p>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${approvalBadgeClass(lot.approvalStatus)}`}
-                      >
-                        {lot.approvalStatus}
-                      </span>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
+                      <img
+                        src={lot.imageUrl}
+                        alt={lot.name}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
-                    <h3 className="mt-0.5 font-display text-base font-bold text-[#0B0B0D]">
-                      {lot.name}
-                    </h3>
-                    <p className="text-xs text-zinc-500">{lot.address}</p>
-                    <p className="mt-1 font-mono text-xs text-zinc-600">
-                      Open now: {lot.availableNow} / {lot.totalSlots} slots ·{" "}
-                      {formatPeso(lot.hourlyRate)}/hr car ·{" "}
-                      {formatPeso(lot.motorcycleRate)}/hr moto
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#D91012]">
+                          {lot.area}
+                        </p>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${approvalBadgeClass(lot.approvalStatus)}`}
+                        >
+                          {lot.approvalStatus}
+                        </span>
+                        {lot.images.length > 0 && (
+                          <span className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                            {lot.images.length}{" "}
+                            {lot.images.length === 1 ? "photo" : "photos"}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-0.5 truncate font-display text-base font-bold text-[#0B0B0D]">
+                        {lot.name}
+                      </h3>
+                      <p className="truncate text-xs text-zinc-500">{lot.address}</p>
+                      <p className="mt-1 font-mono text-xs text-zinc-600">
+                        Open now: {lot.availableNow} / {lot.totalSlots} slots ·{" "}
+                        {formatPeso(lot.hourlyRate)}/hr car ·{" "}
+                        {formatPeso(lot.motorcycleRate)}/hr moto
+                      </p>
+                    </div>
                   </div>
 
                   <button
@@ -1379,128 +1779,77 @@ export function HostDashboardClient({
               </button>
             </div>
 
-            <form onSubmit={handleSaveLotEdit} className="mt-5 space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Name *
-                  <input
-                    required
-                    value={editForm.name}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, name: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Area *
-                  <input
-                    required
-                    value={editForm.area}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, area: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600 sm:col-span-2">
-                  Address *
-                  <input
-                    required
-                    value={editForm.address}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, address: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Latitude *
-                  <input
-                    required
-                    type="number"
-                    step="any"
-                    value={editForm.lat}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, lat: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Longitude *
-                  <input
-                    required
-                    type="number"
-                    step="any"
-                    value={editForm.lng}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, lng: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Car Rate (PHP/hr)
-                  <input
-                    required
-                    type="number"
-                    min={10}
-                    value={editForm.hourlyRate}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, hourlyRate: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Motorcycle Rate (PHP/hr)
-                  <input
-                    required
-                    type="number"
-                    min={5}
-                    value={editForm.motorcycleRate}
-                    onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        motorcycleRate: e.target.value,
-                      })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                  Total Slots
-                  <input
-                    required
-                    type="number"
-                    min={1}
-                    value={editForm.totalSlots}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, totalSlots: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
-                  />
-                </label>
-                <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={handleSaveLotEdit} className="mt-5 space-y-5">
+              {/* Photos */}
+              <div className="rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4">
+                <LotPhotoUploader
+                  existingImages={editingLot.images}
+                  removedImageIds={editRemovedImageIds}
+                  onRemoveExisting={(imgId) => {
+                    setEditRemovedImageIds((prev) =>
+                      prev.includes(imgId) ? prev : [...prev, imgId],
+                    );
+                    setEditCover((prev) =>
+                      prev?.kind === "existing" && prev.id === imgId
+                        ? null
+                        : prev,
+                    );
+                  }}
+                  newFiles={editNewFiles}
+                  onAddFiles={(files) => {
+                    setEditNewFiles((prev) => [...prev, ...files]);
+                  }}
+                  onRemoveNew={(idx) => {
+                    setEditNewFiles((prev) => prev.filter((_, i) => i !== idx));
+                    setEditCover((prev) => {
+                      if (prev?.kind !== "new") return prev;
+                      if (prev.index === idx) return null;
+                      if (prev.index > idx) {
+                        return { kind: "new", index: prev.index - 1 };
+                      }
+                      return prev;
+                    });
+                  }}
+                  coverSelection={editCover}
+                  onSelectCover={(sel) => setEditCover(sel)}
+                />
+              </div>
+
+              {/* Basic Info */}
+              <div className="space-y-3 border-t border-zinc-100 pt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Basic Information
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                    Open Time
+                    Name *
                     <input
                       required
-                      value={editForm.openTime}
+                      value={editForm.name}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, openTime: e.target.value })
+                        setEditForm({ ...editForm, name: e.target.value })
                       }
                       className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                    Close Time
+                    Area *
                     <input
                       required
-                      value={editForm.closeTime}
+                      value={editForm.area}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, closeTime: e.target.value })
+                        setEditForm({ ...editForm, area: e.target.value })
+                      }
+                      className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600 sm:col-span-2">
+                    Address *
+                    <input
+                      required
+                      value={editForm.address}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, address: e.target.value })
                       }
                       className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
                     />
@@ -1508,31 +1857,197 @@ export function HostDashboardClient({
                 </div>
               </div>
 
-              <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                Description
-                <textarea
-                  required
-                  rows={2}
-                  value={editForm.description}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, description: e.target.value })
-                  }
-                  className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-normal text-[#0B0B0D]"
-                />
-              </label>
+              {/* Location */}
+              <div className="space-y-3 border-t border-zinc-100 pt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Location
+                </h3>
+                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                  <span>
+                    Google Maps Link{" "}
+                    {!editingLot.googleMapsUrl && (
+                      <span className="font-normal text-zinc-400">(paste to update pin)</span>
+                    )}
+                  </span>
+                  <input
+                    type="url"
+                    placeholder="https://maps.app.goo.gl/... or https://www.google.com/maps/place/..."
+                    value={editForm.googleMapsUrl}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, googleMapsUrl: e.target.value })
+                    }
+                    className="min-h-[42px] rounded-xl border border-zinc-300 px-3 text-sm font-normal text-[#0B0B0D]"
+                  />
+                  <span className="text-[11px] font-normal text-zinc-500">
+                    Updating this link automatically updates the map pin and Drive directions link.
+                  </span>
+                </label>
+              </div>
 
-              <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
-                Entry Instructions
-                <textarea
-                  required
-                  rows={2}
-                  value={editForm.instructions}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, instructions: e.target.value })
-                  }
-                  className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-normal text-[#0B0B0D]"
-                />
-              </label>
+              {/* Rates, Capacity & Hours */}
+              <div className="space-y-3 border-t border-zinc-100 pt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Rates, Capacity &amp; Hours
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Car Rate (PHP/hr)
+                    <input
+                      required
+                      type="number"
+                      min={10}
+                      value={editForm.hourlyRate}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, hourlyRate: e.target.value })
+                      }
+                      className="min-h-[42px] rounded-xl border border-zinc-300 px-3 font-mono text-sm font-normal text-[#0B0B0D]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Motorcycle Rate (PHP/hr)
+                    <input
+                      required
+                      type="number"
+                      min={5}
+                      value={editForm.motorcycleRate}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          motorcycleRate: e.target.value,
+                        })
+                      }
+                      className="min-h-[42px] rounded-xl border border-zinc-300 px-3 font-mono text-sm font-normal text-[#0B0B0D]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                    Total Slots
+                    <input
+                      required
+                      type="number"
+                      min={1}
+                      value={editForm.totalSlots}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, totalSlots: e.target.value })
+                      }
+                      className="min-h-[42px] rounded-xl border border-zinc-300 px-3 font-mono text-sm font-normal text-[#0B0B0D]"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                      Open Time
+                      <input
+                        required
+                        value={editForm.openTime}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, openTime: e.target.value })
+                        }
+                        className="min-h-[42px] rounded-xl border border-zinc-300 px-3 font-mono text-sm font-normal text-[#0B0B0D]"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                      Close Time
+                      <input
+                        required
+                        value={editForm.closeTime}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, closeTime: e.target.value })
+                        }
+                        className="min-h-[42px] rounded-xl border border-zinc-300 px-3 font-mono text-sm font-normal text-[#0B0B0D]"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* About & Instructions */}
+              <div className="space-y-3 border-t border-zinc-100 pt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  About &amp; Entry Instructions
+                </h3>
+                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                  About this parking lot *
+                  <textarea
+                    required
+                    rows={3}
+                    value={editForm.description}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, description: e.target.value })
+                    }
+                    className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-normal text-[#0B0B0D]"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-bold text-zinc-600">
+                  <span>
+                    Entry &amp; Gate Instructions{" "}
+                    <span className="font-normal text-zinc-400">(optional)</span>
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder="Optional — e.g. Show your SanPark QR pass to the gate attendant on arrival."
+                    value={editForm.instructions}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, instructions: e.target.value })
+                    }
+                    className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-normal text-[#0B0B0D]"
+                  />
+                </label>
+              </div>
+
+              {/* Amenities */}
+              <div className="space-y-2 border-t border-zinc-100 pt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  Amenities
+                </h3>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-zinc-700">
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={editForm.isCovered}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, isCovered: e.target.checked })
+                      }
+                    />
+                    Covered
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={editForm.supportsMotorcycle}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          supportsMotorcycle: e.target.checked,
+                        })
+                      }
+                    />
+                    Supports Motorcycles
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={editForm.hasCctv}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, hasCctv: e.target.checked })
+                      }
+                    />
+                    24/7 CCTV
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={editForm.hasPwdAccess}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          hasPwdAccess: e.target.checked,
+                        })
+                      }
+                    />
+                    PWD Access
+                  </label>
+                </div>
+              </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
@@ -1557,12 +2072,13 @@ export function HostDashboardClient({
 
       <QrGateScannerModal
         isOpen={scannerOpen}
-        onClose={() => setScannerOpen(false)}
+        onClose={handleCloseScanner}
         onBookingUpdated={async (msg) => {
           setFeedback(msg);
           await refreshOverview();
         }}
       />
-    </div>
+      </div>
+    </>
   );
 }

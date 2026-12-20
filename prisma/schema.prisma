@@ -177,14 +177,31 @@ model Establishment {
   approvalStatus     EstablishmentApprovalStatus @default(PENDING)
   adminNote          String?
   description        String
-  instructions       String
+  instructions       String                      @default("")
+  googleMapsUrl      String?
+  driveUrl           String?
   imageUrl           String
   createdAt          DateTime                    @default(now())
   host               User                        @relation("HostEstablishments", fields: [hostId], references: [id], onDelete: Restrict)
   bookings           Booking[]
+  images             EstablishmentImage[]
 
   @@index([hostId])
   @@index([approvalStatus, isActive])
+}
+
+model EstablishmentImage {
+  id              String        @id @default(cuid())
+  establishmentId String
+  fileName        String
+  mimeType        String
+  bytes           Bytes
+  sortOrder       Int           @default(0)
+  createdAt       DateTime      @default(now())
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@index([establishmentId, sortOrder])
 }
 
 model Booking {

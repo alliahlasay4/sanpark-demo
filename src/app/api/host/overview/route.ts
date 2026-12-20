@@ -23,6 +23,12 @@ export async function GET() {
         prisma.establishment.findMany({
           where: { hostId: host.id },
           orderBy: { createdAt: "desc" },
+          include: {
+            images: {
+              select: { id: true, fileName: true, sortOrder: true },
+              orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            },
+          },
         }),
         prisma.booking.findMany({
           where: {
@@ -103,7 +109,14 @@ export async function GET() {
         adminNote: lot.adminNote,
         description: lot.description,
         instructions: lot.instructions,
+        googleMapsUrl: lot.googleMapsUrl,
+        driveUrl: lot.driveUrl,
         imageUrl: lot.imageUrl,
+        images: lot.images.map((img) => ({
+          id: img.id,
+          fileName: img.fileName,
+          url: `/api/establishments/${lot.id}/images/${img.id}`,
+        })),
         occupiedNow,
         availableNow: Math.max(0, lot.totalSlots - occupiedNow),
       };

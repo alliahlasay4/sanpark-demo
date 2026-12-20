@@ -44,6 +44,7 @@ interface BookingPassProps {
       area: string;
       lat: number;
       lng: number;
+      driveUrl?: string | null;
       instructions: string;
       openTime: string;
       closeTime: string;
@@ -347,6 +348,7 @@ export function BookingPassClient({
                     href={getGoogleMapsDirectionsUrl(
                       booking.establishment.lat,
                       booking.establishment.lng,
+                      booking.establishment.driveUrl,
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -381,7 +383,8 @@ export function BookingPassClient({
                   Arrival Instructions
                 </p>
                 <p className="mt-0.5 text-sm text-zinc-300">
-                  {booking.establishment.instructions}
+                  {booking.establishment.instructions.trim() ||
+                    "Show your SanPark QR pass to the gate attendant on arrival."}
                 </p>
               </div>
             </div>

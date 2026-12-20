@@ -2,7 +2,68 @@ export function formatPeso(amount: number): string {
   return `₱${amount.toLocaleString("en-PH")}`;
 }
 
-export function getGoogleMapsDirectionsUrl(lat: number, lng: number): string {
+export function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function extractLatLngFromGoogleMapsUrl(
+  url: string,
+): { lat: number; lng: number } | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  const patterns = [
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|destination|query)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+  ];
+
+  for (const pattern of patterns) {
+    const match = trimmed.match(pattern);
+    if (!match) continue;
+    const lat = Number(match[1]);
+    const lng = Number(match[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= 4.5 &&
+      lat <= 21.5 &&
+      lng >= 116.0 &&
+      lng <= 127.0
+    ) {
+      return { lat, lng };
+    }
+  }
+
+  return null;
+}
+
+export function getGoogleMapsPlaceUrl(
+  lat: number,
+  lng: number,
+  googleMapsUrl?: string | null,
+): string {
+  const trimmed = googleMapsUrl?.trim();
+  if (trimmed && isValidHttpUrl(trimmed)) {
+    return trimmed;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
+export function getGoogleMapsDirectionsUrl(
+  lat: number,
+  lng: number,
+  driveUrl?: string | null,
+): string {
+  const trimmed = driveUrl?.trim();
+  if (trimmed && isValidHttpUrl(trimmed)) {
+    return trimmed;
+  }
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
 }
 
