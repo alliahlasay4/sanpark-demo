@@ -29,6 +29,7 @@ export async function GET(
             hostId: true,
             isActive: true,
             approvalStatus: true,
+            deletedAt: true,
             host: {
               select: {
                 accountStatus: true,

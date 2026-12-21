@@ -35,7 +35,7 @@ export async function GET(
       getSessionUser(),
     ]);
 
-    if (!lot) {
+    if (!lot || lot.deletedAt) {
       return NextResponse.json(
         { error: "Parking establishment not found." },
         { status: 404 },

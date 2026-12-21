@@ -40,6 +40,9 @@ export async function PATCH(
       if (!lot) {
         throw new Error("NOT_FOUND");
       }
+      if (lot.deletedAt) {
+        throw new Error("ARCHIVED");
+      }
 
       const updatedLot = await tx.establishment.update({
         where: { id },
@@ -103,6 +106,15 @@ export async function PATCH(
         return NextResponse.json(
           { error: "Parking establishment not found." },
           { status: 404 },
+        );
+      }
+      if (err.message === "ARCHIVED") {
+        return NextResponse.json(
+          {
+            error:
+              "This listing was archived by its host and can no longer be modified.",
+          },
+          { status: 409 },
         );
       }
     }

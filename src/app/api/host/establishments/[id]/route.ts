@@ -3,6 +3,10 @@ import { z } from "zod";
 import { EstablishmentApprovalStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireHost } from "@/lib/auth";
+import {
+  countActiveBookingsForEstablishment,
+  expireStaleHolds,
+} from "@/lib/availability";
 import { MAX_LOT_IMAGES, validateUploadedImage } from "@/lib/documents";
 import { isValidHttpUrl } from "@/lib/format";
 import { resolveGoogleMapsLocation } from "@/lib/maps";
@@ -160,7 +164,7 @@ export async function PATCH(
     }
 
     const existing = await prisma.establishment.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt !== null) {
       return NextResponse.json(
         { error: "Parking establishment not found." },
         { status: 404 },
@@ -334,6 +338,129 @@ export async function PATCH(
     console.error("PATCH /api/host/establishments/[id] error:", err);
     return NextResponse.json(
       { error: "Could not update parking establishment." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const host = await requireHost();
+    const { id } = await context.params;
+
+    const result = await prisma.$transaction(async (tx) => {
+      await expireStaleHolds(tx);
+
+      const existing = await tx.establishment.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          name: true,
+          hostId: true,
+          approvalStatus: true,
+          deletedAt: true,
+        },
+      });
+
+      if (!existing || existing.deletedAt !== null) {
+        return { error: "NOT_FOUND" as const };
+      }
+
+      if (existing.hostId !== host.id) {
+        return { error: "NOT_OWNER" as const };
+      }
+
+      if (existing.approvalStatus === EstablishmentApprovalStatus.SUSPENDED) {
+        return { error: "SUSPENDED" as const };
+      }
+
+      const activeBookingCount = await countActiveBookingsForEstablishment(
+        id,
+        tx,
+        new Date(),
+      );
+      if (activeBookingCount > 0) {
+        return { error: "ACTIVE_BOOKINGS" as const, activeBookingCount };
+      }
+
+      const totalBookings = await tx.booking.count({
+        where: { establishmentId: id },
+      });
+
+      if (totalBookings === 0) {
+        await tx.establishment.delete({ where: { id } });
+        return {
+          ok: true as const,
+          mode: "hard" as const,
+          id,
+          name: existing.name,
+        };
+      }
+
+      const deletedAt = new Date();
+      await tx.establishment.update({
+        where: { id },
+        data: { deletedAt, isActive: false },
+      });
+      return {
+        ok: true as const,
+        mode: "soft" as const,
+        id,
+        name: existing.name,
+        deletedAt: deletedAt.toISOString(),
+      };
+    });
+
+    if ("error" in result) {
+      if (result.error === "NOT_FOUND") {
+        return NextResponse.json(
+          { error: "Parking establishment not found." },
+          { status: 404 },
+        );
+      }
+      if (result.error === "NOT_OWNER") {
+        return NextResponse.json(
+          { error: "You can only manage your own parking establishments." },
+          { status: 403 },
+        );
+      }
+      if (result.error === "SUSPENDED") {
+        return NextResponse.json(
+          {
+            error:
+              "This listing is suspended by SanPark Admin and cannot be deleted.",
+          },
+          { status: 403 },
+        );
+      }
+      return NextResponse.json(
+        {
+          error: `Cannot delete this lot while it has ${result.activeBookingCount} active or upcoming booking${result.activeBookingCount === 1 ? "" : "s"}. Finish or cancel them in the Gate tab first, or pause the lot to stop new bookings.`,
+          activeBookingCount: result.activeBookingCount,
+        },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json(result);
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === "UNAUTHORIZED") {
+        return NextResponse.json({ error: "Please log in." }, { status: 401 });
+      }
+      if (err.message === "FORBIDDEN") {
+        return NextResponse.json(
+          { error: "Host access required." },
+          { status: 403 },
+        );
+      }
+    }
+    console.error("DELETE /api/host/establishments/[id] error:", err);
+    return NextResponse.json(
+      { error: "Could not delete parking establishment." },
       { status: 500 },
     );
   }

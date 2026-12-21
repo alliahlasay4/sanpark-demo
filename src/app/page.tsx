@@ -117,6 +117,7 @@ export default async function HomePage() {
         where: {
           userId: session.id,
           status: { not: BookingStatus.CANCELLED },
+          establishment: PUBLIC_ESTABLISHMENT_WHERE,
         },
         include: {
           establishment: {

@@ -30,7 +30,10 @@ export async function Navbar() {
     const [pendingLotsCount, pendingKycCount, pendingPayoutsCount] =
       await Promise.all([
         prisma.establishment.count({
-          where: { approvalStatus: EstablishmentApprovalStatus.PENDING },
+          where: {
+            approvalStatus: EstablishmentApprovalStatus.PENDING,
+            deletedAt: null,
+          },
         }),
         prisma.user.count({
           where: { role: Role.DRIVER, kycStatus: KycStatus.PENDING },

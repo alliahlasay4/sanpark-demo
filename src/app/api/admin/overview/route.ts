@@ -167,6 +167,7 @@ export async function GET() {
         isActive: lot.isActive,
         approvalStatus: lot.approvalStatus,
         adminNote: lot.adminNote,
+        deletedAt: lot.deletedAt ? lot.deletedAt.toISOString() : null,
         upcomingConfirmedCount: upcomingByLot.get(lot.id) ?? 0,
         host: lot.host,
         totalBookingsCount: lot._count.bookings,
@@ -202,7 +203,9 @@ export async function GET() {
 
     const activeApprovedLots = establishmentsWithMeta.filter(
       (l) =>
-        l.approvalStatus === EstablishmentApprovalStatus.APPROVED && l.isActive,
+        l.deletedAt === null &&
+        l.approvalStatus === EstablishmentApprovalStatus.APPROVED &&
+        l.isActive,
     );
 
     const pendingPayoutItems = payoutRequests.filter(
@@ -220,7 +223,9 @@ export async function GET() {
       totalGmv: paidAggregate._sum.amount ?? 0,
       totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
       pendingLotsCount: establishmentsWithMeta.filter(
-        (l) => l.approvalStatus === EstablishmentApprovalStatus.PENDING,
+        (l) =>
+          l.deletedAt === null &&
+          l.approvalStatus === EstablishmentApprovalStatus.PENDING,
       ).length,
       pendingKycCount: kycDrivers.filter(
         (d) => d.kycStatus === KycStatus.PENDING,

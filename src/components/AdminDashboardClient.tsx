@@ -48,6 +48,7 @@ interface AdminEstablishment {
   isActive: boolean;
   approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
   adminNote: string | null;
+  deletedAt: string | null;
   upcomingConfirmedCount: number;
   host: {
     id: string;
@@ -192,7 +193,7 @@ export function AdminDashboardClient({
         : "lots";
 
   const [lotFilter, setLotFilter] = useState<
-    "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED"
+    "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ARCHIVED"
   >("ALL");
   const [kycFilter, setKycFilter] = useState<
     "ALL" | "PENDING" | "VERIFIED" | "REJECTED"
@@ -563,9 +564,11 @@ export function AdminDashboardClient({
     }
   }
 
-  const filteredEstablishments = establishments.filter((lot) =>
-    lotFilter === "ALL" ? true : lot.approvalStatus === lotFilter,
-  );
+  const filteredEstablishments = establishments.filter((lot) => {
+    if (lotFilter === "ALL") return true;
+    if (lotFilter === "ARCHIVED") return lot.deletedAt !== null;
+    return lot.deletedAt === null && lot.approvalStatus === lotFilter;
+  });
 
   const filteredKycDrivers = kycDrivers.filter((d) =>
     kycFilter === "ALL" ? true : d.kycStatus === kycFilter,
@@ -1161,28 +1164,43 @@ export function AdminDashboardClient({
                         id: "PENDING",
                         label: "Pending",
                         count: establishments.filter(
-                          (l) => l.approvalStatus === "PENDING",
+                          (l) =>
+                            l.deletedAt === null &&
+                            l.approvalStatus === "PENDING",
                         ).length,
                       },
                       {
                         id: "APPROVED",
                         label: "Approved",
                         count: establishments.filter(
-                          (l) => l.approvalStatus === "APPROVED",
+                          (l) =>
+                            l.deletedAt === null &&
+                            l.approvalStatus === "APPROVED",
                         ).length,
                       },
                       {
                         id: "REJECTED",
                         label: "Rejected",
                         count: establishments.filter(
-                          (l) => l.approvalStatus === "REJECTED",
+                          (l) =>
+                            l.deletedAt === null &&
+                            l.approvalStatus === "REJECTED",
                         ).length,
                       },
                       {
                         id: "SUSPENDED",
                         label: "Suspended",
                         count: establishments.filter(
-                          (l) => l.approvalStatus === "SUSPENDED",
+                          (l) =>
+                            l.deletedAt === null &&
+                            l.approvalStatus === "SUSPENDED",
+                        ).length,
+                      },
+                      {
+                        id: "ARCHIVED",
+                        label: "Archived",
+                        count: establishments.filter(
+                          (l) => l.deletedAt !== null,
                         ).length,
                       },
                     ] as const
@@ -1239,10 +1257,16 @@ export function AdminDashboardClient({
                               >
                                 {lot.approvalStatus}
                               </span>
-                              {!lot.isActive && (
-                                <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
-                                  Host Paused
+                              {lot.deletedAt ? (
+                                <span className="rounded-full border border-zinc-300 bg-zinc-200 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-700">
+                                  Archived
                                 </span>
+                              ) : (
+                                !lot.isActive && (
+                                  <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                                    Host Paused
+                                  </span>
+                                )
                               )}
                             </div>
                             <h3 className="mt-0.5 font-display text-base font-bold text-[#0B0B0D]">
@@ -1270,13 +1294,15 @@ export function AdminDashboardClient({
                             </p>
                           </div>
 
-                          <Link
-                            href={`/parking/${lot.slug}`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-bold text-zinc-700 hover:bg-zinc-200"
-                          >
-                            <span>View</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </Link>
+                          {!lot.deletedAt && (
+                            <Link
+                              href={`/parking/${lot.slug}`}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-bold text-zinc-700 hover:bg-zinc-200"
+                            >
+                              <span>View</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          )}
                         </div>
 
                         {lot.adminNote && (
@@ -1286,49 +1312,60 @@ export function AdminDashboardClient({
                           </p>
                         )}
 
-                        <div className="flex flex-wrap gap-2 border-t border-zinc-100 pt-3">
-                          {lot.approvalStatus !== "APPROVED" && (
-                            <button
-                              type="button"
-                              disabled={busyId === lot.id}
-                              onClick={() => handleApproveLot(lot)}
-                              className="cursor-pointer rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                              Approve
-                            </button>
-                          )}
-                          {lot.approvalStatus === "PENDING" && (
-                            <button
-                              type="button"
-                              disabled={busyId === lot.id}
-                              onClick={() => {
-                                setLotActionTarget({ lot, status: "REJECTED" });
-                                setLotActionNote("");
-                                setLotCancelUpcoming(false);
-                              }}
-                              className="cursor-pointer rounded-full border border-rose-300 px-4 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
-                            >
-                              Reject
-                            </button>
-                          )}
-                          {lot.approvalStatus !== "SUSPENDED" && (
-                            <button
-                              type="button"
-                              disabled={busyId === lot.id}
-                              onClick={() => {
-                                setLotActionTarget({
-                                  lot,
-                                  status: "SUSPENDED",
-                                });
-                                setLotActionNote("");
-                                setLotCancelUpcoming(false);
-                              }}
-                              className="cursor-pointer rounded-full bg-[#0B0B0D] px-4 py-1.5 text-xs font-bold text-white hover:bg-zinc-800"
-                            >
-                              Suspend
-                            </button>
-                          )}
-                        </div>
+                        {lot.deletedAt ? (
+                          <p className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
+                            Archived by host on{" "}
+                            {new Date(lot.deletedAt).toLocaleDateString()} —
+                            kept read-only for booking and payout history.
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2 border-t border-zinc-100 pt-3">
+                            {lot.approvalStatus !== "APPROVED" && (
+                              <button
+                                type="button"
+                                disabled={busyId === lot.id}
+                                onClick={() => handleApproveLot(lot)}
+                                className="cursor-pointer rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                              >
+                                Approve
+                              </button>
+                            )}
+                            {lot.approvalStatus === "PENDING" && (
+                              <button
+                                type="button"
+                                disabled={busyId === lot.id}
+                                onClick={() => {
+                                  setLotActionTarget({
+                                    lot,
+                                    status: "REJECTED",
+                                  });
+                                  setLotActionNote("");
+                                  setLotCancelUpcoming(false);
+                                }}
+                                className="cursor-pointer rounded-full border border-rose-300 px-4 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                              >
+                                Reject
+                              </button>
+                            )}
+                            {lot.approvalStatus !== "SUSPENDED" && (
+                              <button
+                                type="button"
+                                disabled={busyId === lot.id}
+                                onClick={() => {
+                                  setLotActionTarget({
+                                    lot,
+                                    status: "SUSPENDED",
+                                  });
+                                  setLotActionNote("");
+                                  setLotCancelUpcoming(false);
+                                }}
+                                className="cursor-pointer rounded-full bg-[#0B0B0D] px-4 py-1.5 text-xs font-bold text-white hover:bg-zinc-800"
+                              >
+                                Suspend
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

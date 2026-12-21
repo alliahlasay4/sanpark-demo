@@ -63,6 +63,74 @@ export function resolveBookingStatus(
   return status;
 }
 
+export function isBlockingBookingStatus(status: BookingStatus): boolean {
+  return (
+    status === BookingStatus.PENDING ||
+    status === BookingStatus.CONFIRMED ||
+    status === BookingStatus.CHECKED_IN
+  );
+}
+
+export async function getActiveBookingCountsByEstablishment(
+  establishmentIds: string[],
+  db: DbClient = prisma,
+  now = new Date(),
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (establishmentIds.length === 0) return counts;
+
+  const rows = await db.booking.findMany({
+    where: {
+      establishmentId: { in: establishmentIds },
+      status: {
+        in: [
+          BookingStatus.PENDING,
+          BookingStatus.CONFIRMED,
+          BookingStatus.CHECKED_IN,
+        ],
+      },
+    },
+    select: {
+      establishmentId: true,
+      status: true,
+      holdExpiresAt: true,
+      isOpenTime: true,
+      startTime: true,
+    },
+  });
+
+  for (const row of rows) {
+    const resolved = resolveBookingStatus(
+      row.status,
+      row.holdExpiresAt,
+      now,
+      row.isOpenTime,
+      row.startTime,
+    );
+    if (isBlockingBookingStatus(resolved)) {
+      counts.set(
+        row.establishmentId,
+        (counts.get(row.establishmentId) ?? 0) + 1,
+      );
+    }
+  }
+
+  return counts;
+}
+
+export async function countActiveBookingsForEstablishment(
+  establishmentId: string,
+  db: DbClient = prisma,
+  now = new Date(),
+): Promise<number> {
+  const counts = await getActiveBookingCountsByEstablishment(
+    [establishmentId],
+    db,
+    now,
+  );
+  return counts.get(establishmentId) ?? 0;
+}
+
 function activeOccupancyWhere(startTime: Date, endTime: Date, now: Date) {
   const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
   return {

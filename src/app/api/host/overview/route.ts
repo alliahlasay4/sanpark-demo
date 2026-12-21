@@ -5,6 +5,7 @@ import { requireHost } from "@/lib/auth";
 import { getPlatformConfig } from "@/lib/platform";
 import { calculateBookingCommission } from "@/lib/settlement";
 import {
+  getActiveBookingCountsByEstablishment,
   getOccupiedSlotCounts,
   resolveBookingStatus,
   scheduleExpireStaleHolds,
@@ -21,12 +22,15 @@ export async function GET() {
     const [establishments, bookings, ledgerEntries, payoutRequests, config] =
       await Promise.all([
         prisma.establishment.findMany({
-          where: { hostId: host.id },
+          where: { hostId: host.id, deletedAt: null },
           orderBy: { createdAt: "desc" },
           include: {
             images: {
               select: { id: true, fileName: true, sortOrder: true },
               orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            },
+            _count: {
+              select: { bookings: true },
             },
           },
         }),
@@ -80,10 +84,17 @@ export async function GET() {
       ]);
 
     const establishmentIds = establishments.map((l) => l.id);
-    const occupiedMap =
+    const [occupiedMap, activeBookingMap] =
       establishmentIds.length > 0
-        ? await getOccupiedSlotCounts(now, oneHourLater, establishmentIds)
-        : new Map<string, number>();
+        ? await Promise.all([
+            getOccupiedSlotCounts(now, oneHourLater, establishmentIds),
+            getActiveBookingCountsByEstablishment(
+              establishmentIds,
+              prisma,
+              now,
+            ),
+          ])
+        : [new Map<string, number>(), new Map<string, number>()];
 
     const establishmentsWithOccupancy = establishments.map((lot) => {
       const occupiedNow = occupiedMap.get(lot.id) ?? 0;
@@ -119,6 +130,8 @@ export async function GET() {
         })),
         occupiedNow,
         availableNow: Math.max(0, lot.totalSlots - occupiedNow),
+        activeBookingCount: activeBookingMap.get(lot.id) ?? 0,
+        totalBookingCount: lot._count.bookings,
       };
     });
 

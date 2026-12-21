@@ -16,6 +16,7 @@ import {
   QrCode,
   Search,
   ShieldCheck,
+  Trash2,
   Wallet,
   X,
 } from "lucide-react";
@@ -104,6 +105,8 @@ export interface HostLotItem {
   images: ExistingLotImage[];
   occupiedNow: number;
   availableNow: number;
+  activeBookingCount: number;
+  totalBookingCount: number;
 }
 
 export interface HostLedgerItem {
@@ -245,6 +248,10 @@ export function HostDashboardClient({
   const [editNewFiles, setEditNewFiles] = useState<File[]>([]);
   const [editRemovedImageIds, setEditRemovedImageIds] = useState<string[]>([]);
   const [editCover, setEditCover] = useState<CoverSelection>(null);
+
+  // Delete lot confirmation modal state
+  const [deletingLot, setDeletingLot] = useState<HostLotItem | null>(null);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
 
   // Payout form state
   const [payoutAmount, setPayoutAmount] = useState("");
@@ -543,6 +550,71 @@ export function HostDashboardClient({
         data.reReviewTriggered
           ? "Changes saved. Because identity or location changed, this listing is now Pending Admin Review."
           : "Listing updated successfully.",
+      );
+      await refreshOverview();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDeleteLot() {
+    if (!deletingLot) return;
+    clearAlerts();
+    setDeleteModalError(null);
+    setBusyId(`delete-${deletingLot.id}`);
+    try {
+      const res = await fetch(`/api/host/establishments/${deletingLot.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteModalError(data.error || "Could not delete parking lot.");
+        if (typeof data.activeBookingCount === "number") {
+          setDeletingLot((prev) =>
+            prev
+              ? { ...prev, activeBookingCount: data.activeBookingCount }
+              : prev,
+          );
+          await refreshOverview();
+        }
+        return;
+      }
+      const mode = data.mode;
+      const lotName = deletingLot.name;
+      setDeletingLot(null);
+      setEditingLot(null);
+      setFeedback(
+        mode === "soft"
+          ? `"${lotName}" was archived. It is now hidden from drivers while past booking records and receipts remain preserved.`
+          : `"${lotName}" was permanently deleted.`,
+      );
+      await refreshOverview();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePauseFromDeleteModal() {
+    if (!deletingLot) return;
+    clearAlerts();
+    setDeleteModalError(null);
+    setBusyId(`pause-${deletingLot.id}`);
+    try {
+      const res = await fetch(`/api/host/establishments/${deletingLot.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: false }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteModalError(data.error || "Could not pause parking lot.");
+        return;
+      }
+      const lotName = deletingLot.name;
+      setDeletingLot(null);
+      setEditingLot(null);
+      setFeedback(
+        `${lotName} paused — hidden from new bookings. You can delete it once active bookings finish.`,
       );
       await refreshOverview();
     } finally {
@@ -2049,23 +2121,212 @@ export function HostDashboardClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
                 <button
                   type="button"
-                  onClick={() => setEditingLot(null)}
-                  className="min-h-[44px] cursor-pointer rounded-full border border-zinc-300 px-5 text-sm font-bold text-zinc-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
                   disabled={busyId === editingLot.id}
-                  className="min-h-[44px] cursor-pointer rounded-full bg-[#FE181A] px-6 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                  onClick={() => {
+                    setDeleteModalError(null);
+                    setDeletingLot(editingLot);
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 text-sm font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 disabled:opacity-60"
                 >
-                  {busyId === editingLot.id ? "Saving..." : "Save Changes"}
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete Lot</span>
                 </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingLot(null)}
+                    className="min-h-[44px] cursor-pointer rounded-full border border-zinc-300 px-5 text-sm font-bold text-zinc-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busyId === editingLot.id}
+                    className="min-h-[44px] cursor-pointer rounded-full bg-[#FE181A] px-6 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                  >
+                    {busyId === editingLot.id ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Lot Confirmation Modal */}
+      {deletingLot && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            const isDeletingBusy =
+              busyId === `delete-${deletingLot.id}` ||
+              busyId === `pause-${deletingLot.id}`;
+            if (e.target === e.currentTarget && !isDeletingBusy) {
+              setDeletingLot(null);
+              setDeleteModalError(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                    deletingLot.activeBookingCount > 0
+                      ? "bg-amber-50 text-amber-700"
+                      : "bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {deletingLot.activeBookingCount > 0 ? (
+                    <AlertCircle className="h-5 w-5" />
+                  ) : (
+                    <Trash2 className="h-5 w-5" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B0B0D]">
+                    {deletingLot.activeBookingCount > 0
+                      ? `Cannot Delete ${deletingLot.name} Yet`
+                      : deletingLot.totalBookingCount > 0
+                        ? `Archive ${deletingLot.name}?`
+                        : `Permanently Delete ${deletingLot.name}?`}
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={
+                  busyId === `delete-${deletingLot.id}` ||
+                  busyId === `pause-${deletingLot.id}`
+                }
+                onClick={() => {
+                  setDeletingLot(null);
+                  setDeleteModalError(null);
+                }}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 text-zinc-500 hover:bg-zinc-100 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {deleteModalError && (
+              <div className="mt-4 flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-900">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-700" />
+                <span>{deleteModalError}</span>
+              </div>
+            )}
+
+            <div className="mt-4 text-sm leading-relaxed text-zinc-600">
+              {deletingLot.activeBookingCount > 0 ? (
+                <p>
+                  This lot currently has{" "}
+                  <span className="font-bold text-[#0B0B0D]">
+                    {deletingLot.activeBookingCount} active or upcoming booking
+                    {deletingLot.activeBookingCount === 1 ? "" : "s"}
+                  </span>{" "}
+                  (checked-in, confirmed, or pending hold). Please finish or
+                  cancel them in the Gate tab before deleting.
+                  {deletingLot.isActive
+                    ? " You can pause the lot now to stop new bookings."
+                    : ""}
+                </p>
+              ) : deletingLot.totalBookingCount > 0 ? (
+                <p>
+                  This lot has{" "}
+                  <span className="font-bold text-[#0B0B0D]">
+                    {deletingLot.totalBookingCount} past booking
+                    {deletingLot.totalBookingCount === 1 ? "" : "s"}
+                  </span>
+                  , so it will be{" "}
+                  <span className="font-bold text-[#0B0B0D]">archived</span>. It
+                  will be permanently hidden from drivers and your listings,
+                  while past booking records, receipts, and payout ledger
+                  entries remain preserved. This cannot be undone.
+                </p>
+              ) : (
+                <p>
+                  This lot has no booking history, so deleting it will{" "}
+                  <span className="font-bold text-[#0B0B0D]">
+                    permanently remove
+                  </span>{" "}
+                  the listing and all uploaded photos. This cannot be undone.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              {deletingLot.activeBookingCount > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyId === `pause-${deletingLot.id}`}
+                    onClick={() => {
+                      setDeletingLot(null);
+                      setDeleteModalError(null);
+                    }}
+                    className="min-h-[42px] cursor-pointer rounded-full border border-zinc-300 px-4 text-sm font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    href="/host?tab=gate"
+                    onClick={() => {
+                      setDeletingLot(null);
+                      setEditingLot(null);
+                      setDeleteModalError(null);
+                    }}
+                    className="inline-flex min-h-[42px] items-center rounded-full bg-[#0B0B0D] px-4 text-sm font-bold text-white hover:bg-zinc-800"
+                  >
+                    Open Gate Tab
+                  </Link>
+                  {deletingLot.isActive && (
+                    <button
+                      type="button"
+                      disabled={busyId === `pause-${deletingLot.id}`}
+                      onClick={handlePauseFromDeleteModal}
+                      className="min-h-[42px] cursor-pointer rounded-full bg-[#FE181A] px-4 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                    >
+                      {busyId === `pause-${deletingLot.id}`
+                        ? "Pausing..."
+                        : "Pause Lot Instead"}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyId === `delete-${deletingLot.id}`}
+                    onClick={() => {
+                      setDeletingLot(null);
+                      setDeleteModalError(null);
+                    }}
+                    className="min-h-[42px] cursor-pointer rounded-full border border-zinc-300 px-4 text-sm font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === `delete-${deletingLot.id}`}
+                    onClick={handleConfirmDeleteLot}
+                    className="min-h-[42px] cursor-pointer rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+                  >
+                    {busyId === `delete-${deletingLot.id}`
+                      ? deletingLot.totalBookingCount > 0
+                        ? "Archiving..."
+                        : "Deleting..."
+                      : deletingLot.totalBookingCount > 0
+                        ? "Archive Lot"
+                        : "Delete Permanently"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

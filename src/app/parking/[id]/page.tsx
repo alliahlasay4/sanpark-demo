@@ -68,7 +68,7 @@ export default async function ParkingDetailPage({
     getSessionUser(),
   ]);
 
-  if (!lot) {
+  if (!lot || lot.deletedAt) {
     notFound();
   }
 

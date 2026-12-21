@@ -182,12 +182,13 @@ model Establishment {
   driveUrl           String?
   imageUrl           String
   createdAt          DateTime                    @default(now())
+  deletedAt          DateTime?
   host               User                        @relation("HostEstablishments", fields: [hostId], references: [id], onDelete: Restrict)
   bookings           Booking[]
   images             EstablishmentImage[]
 
-  @@index([hostId])
-  @@index([approvalStatus, isActive])
+  @@index([hostId, deletedAt])
+  @@index([approvalStatus, isActive, deletedAt])
 }
 
 model EstablishmentImage {
