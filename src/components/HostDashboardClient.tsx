@@ -1831,8 +1831,8 @@ export function HostDashboardClient({
             if (e.target === e.currentTarget) setEditingLot(null);
           }}
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-100 px-6 py-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-[#0B0B0D]">
                   Edit {editingLot.name}
@@ -1851,7 +1851,11 @@ export function HostDashboardClient({
               </button>
             </div>
 
-            <form onSubmit={handleSaveLotEdit} className="mt-5 space-y-5">
+            <form
+              onSubmit={handleSaveLotEdit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               {/* Photos */}
               <div className="rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4">
                 <LotPhotoUploader
@@ -2121,7 +2125,9 @@ export function HostDashboardClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50/70 px-6 py-3.5">
                 <button
                   type="button"
                   disabled={busyId === editingLot.id}
@@ -2138,7 +2144,7 @@ export function HostDashboardClient({
                   <button
                     type="button"
                     onClick={() => setEditingLot(null)}
-                    className="min-h-[44px] cursor-pointer rounded-full border border-zinc-300 px-5 text-sm font-bold text-zinc-700"
+                    className="min-h-[44px] cursor-pointer rounded-full border border-zinc-300 bg-white px-5 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
                   >
                     Cancel
                   </button>

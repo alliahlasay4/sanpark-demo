@@ -121,6 +121,7 @@ model User {
   establishments       Establishment[]     @relation("HostEstablishments")
   hostLedgerEntries    HostLedgerEntry[]
   payoutRequests       PayoutRequest[]
+  platformWithdrawals  PlatformWithdrawal[] @relation("AdminPlatformWithdrawals")
 }
 
 model WalletTransaction {
@@ -283,6 +284,23 @@ model PayoutRequest {
 
   @@index([hostId, createdAt])
   @@index([status, createdAt])
+}
+
+model PlatformWithdrawal {
+  id            String       @id @default(cuid())
+  adminId       String
+  amount        Int
+  method        PayoutMethod
+  accountName   String
+  accountNumber String
+  referenceCode String
+  note          String?
+  createdAt     DateTime     @default(now())
+
+  admin User @relation("AdminPlatformWithdrawals", fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
 }
 
 model Payment {

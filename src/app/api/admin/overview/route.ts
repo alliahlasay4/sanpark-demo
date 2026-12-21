@@ -29,6 +29,8 @@ export async function GET() {
       establishments,
       paidAggregate,
       commissionAggregate,
+      platformWithdrawalAggregate,
+      platformWithdrawals,
       occupiedMap,
       kycDrivers,
       payoutRequests,
@@ -78,6 +80,18 @@ export async function GET() {
       prisma.booking.aggregate({
         where: { settledToHostAt: { not: null } },
         _sum: { platformFeeAmount: true },
+      }),
+      prisma.platformWithdrawal.aggregate({
+        _sum: { amount: true },
+      }),
+      prisma.platformWithdrawal.findMany({
+        include: {
+          admin: {
+            select: { id: true, name: true, email: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
       }),
       getOccupiedSlotCounts(now, oneHourLater),
       prisma.user.findMany({
@@ -219,9 +233,19 @@ export async function GET() {
       pendingPayoutItems.map((p) => p.host.id),
     ).size;
 
+    const totalPlatformCommission =
+      commissionAggregate._sum.platformFeeAmount ?? 0;
+    const totalPlatformWithdrawn = platformWithdrawalAggregate._sum.amount ?? 0;
+    const availablePlatformCommission = Math.max(
+      0,
+      totalPlatformCommission - totalPlatformWithdrawn,
+    );
+
     const metrics = {
       totalGmv: paidAggregate._sum.amount ?? 0,
-      totalPlatformCommission: commissionAggregate._sum.platformFeeAmount ?? 0,
+      totalPlatformCommission,
+      totalPlatformWithdrawn,
+      availablePlatformCommission,
       pendingLotsCount: establishmentsWithMeta.filter(
         (l) =>
           l.deletedAt === null &&
@@ -261,6 +285,10 @@ export async function GET() {
         processedAt: p.processedAt ? p.processedAt.toISOString() : null,
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
+      })),
+      platformWithdrawals: platformWithdrawals.map((w) => ({
+        ...w,
+        createdAt: w.createdAt.toISOString(),
       })),
       users: users.map((u) => ({
         ...u,

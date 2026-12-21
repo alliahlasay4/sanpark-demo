@@ -16,11 +16,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { formatPeso, formatTimeRange } from "@/lib/format";
+import { formatDateTime, formatPeso, formatTimeRange } from "@/lib/format";
 
 interface AdminMetrics {
   totalGmv: number;
   totalPlatformCommission: number;
+  totalPlatformWithdrawn: number;
+  availablePlatformCommission: number;
   pendingLotsCount: number;
   pendingKycCount: number;
   pendingPayoutsCount: number;
@@ -132,6 +134,22 @@ interface AdminPayout {
   };
 }
 
+interface AdminPlatformWithdrawal {
+  id: string;
+  amount: number;
+  method: "GCASH" | "MAYA" | "BANK";
+  accountName: string;
+  accountNumber: string;
+  referenceCode: string;
+  note: string | null;
+  createdAt: string;
+  admin: {
+    id: string;
+    name: string;
+    email: string;
+  };
+}
+
 interface AdminUser {
   id: string;
   name: string;
@@ -152,6 +170,7 @@ interface AdminDashboardProps {
   initialKycDrivers: AdminKycDriver[];
   initialBookings: AdminBooking[];
   initialPayouts: AdminPayout[];
+  initialPlatformWithdrawals: AdminPlatformWithdrawal[];
   initialUsers: AdminUser[];
 }
 
@@ -161,6 +180,7 @@ export function AdminDashboardClient({
   initialKycDrivers,
   initialBookings,
   initialPayouts,
+  initialPlatformWithdrawals,
   initialUsers,
 }: AdminDashboardProps) {
   const router = useRouter();
@@ -182,6 +202,9 @@ export function AdminDashboardClient({
     useState<AdminKycDriver[]>(initialKycDrivers);
   const [bookings, setBookings] = useState<AdminBooking[]>(initialBookings);
   const [payouts, setPayouts] = useState<AdminPayout[]>(initialPayouts);
+  const [platformWithdrawals, setPlatformWithdrawals] = useState<
+    AdminPlatformWithdrawal[]
+  >(initialPlatformWithdrawals);
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
 
   const rawSub = searchParams.get("sub");
@@ -246,6 +269,18 @@ export function AdminDashboardClient({
   const [payoutRef, setPayoutRef] = useState("");
   const [payoutNote, setPayoutNote] = useState("");
 
+  // Platform commission encashment modal state
+  const [encashModalOpen, setEncashModalOpen] = useState(false);
+  const [encashAmount, setEncashAmount] = useState("");
+  const [encashMethod, setEncashMethod] = useState<"BANK" | "GCASH" | "MAYA">(
+    "BANK",
+  );
+  const [encashAccountName, setEncashAccountName] = useState("");
+  const [encashAccountNumber, setEncashAccountNumber] = useState("");
+  const [encashReference, setEncashReference] = useState("");
+  const [encashNote, setEncashNote] = useState("");
+  const [encashError, setEncashError] = useState<string | null>(null);
+
   // User suspend modal state
   const [suspendUserTarget, setSuspendUserTarget] = useState<AdminUser | null>(
     null,
@@ -270,6 +305,9 @@ export function AdminDashboardClient({
     if (data.kycDrivers) setKycDrivers(data.kycDrivers);
     if (data.bookings) setBookings(data.bookings);
     if (data.payoutRequests) setPayouts(data.payoutRequests);
+    if (data.platformWithdrawals) {
+      setPlatformWithdrawals(data.platformWithdrawals);
+    }
     if (data.users) setUsers(data.users);
     router.refresh();
   }
@@ -505,6 +543,73 @@ export function AdminDashboardClient({
     }
   }
 
+  function openEncashModal() {
+    clearAlerts();
+    setEncashError(null);
+    setEncashAmount(
+      metrics.availablePlatformCommission > 0
+        ? String(metrics.availablePlatformCommission)
+        : "",
+    );
+    setEncashMethod("BANK");
+    setEncashAccountName("");
+    setEncashAccountNumber("");
+    setEncashReference("");
+    setEncashNote("");
+    setEncashModalOpen(true);
+  }
+
+  async function handleEncashCommission(e: React.FormEvent) {
+    e.preventDefault();
+    clearAlerts();
+    setEncashError(null);
+
+    const parsedAmount = Number(encashAmount.trim());
+    if (
+      encashAmount.trim() === "" ||
+      !Number.isFinite(parsedAmount) ||
+      !Number.isInteger(parsedAmount) ||
+      parsedAmount < 1
+    ) {
+      setEncashError("Withdrawal amount must be a whole peso amount of at least ₱1.");
+      return;
+    }
+    if (parsedAmount > metrics.availablePlatformCommission) {
+      setEncashError(
+        `Amount cannot exceed available commission (${formatPeso(metrics.availablePlatformCommission)}).`,
+      );
+      return;
+    }
+
+    setBusyId("encash-commission");
+    try {
+      const res = await fetch("/api/admin/withdrawals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: parsedAmount,
+          method: encashMethod,
+          accountName: encashAccountName.trim(),
+          accountNumber: encashAccountNumber.trim(),
+          referenceCode: encashReference.trim(),
+          note: encashNote.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEncashError(data.error || "Could not record commission withdrawal.");
+        return;
+      }
+      setEncashModalOpen(false);
+      setFeedback(
+        `Recorded platform commission withdrawal of ${formatPeso(parsedAmount)} via ${encashMethod} (Ref: ${data.withdrawal.referenceCode}).`,
+      );
+      await refreshOverview();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleReactivateUser(user: AdminUser) {
     clearAlerts();
     setBusyId(user.id);
@@ -723,7 +828,7 @@ export function AdminDashboardClient({
               </Link>
 
               <Link
-                href="/admin?tab=disputes"
+                href="/admin?tab=payouts"
                 className="group rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-[#FE181A]"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -733,10 +838,12 @@ export function AdminDashboardClient({
                   <ArrowRight className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-[#FE181A]" />
                 </div>
                 <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-emerald-700">
-                  {formatPeso(metrics.totalPlatformCommission)}
+                  {formatPeso(metrics.availablePlatformCommission)}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Settled at {metrics.commissionRatePercent}% rate
+                  {metrics.totalPlatformWithdrawn > 0
+                    ? `${formatPeso(metrics.totalPlatformCommission)} earned · ${formatPeso(metrics.totalPlatformWithdrawn)} encashed`
+                    : `Available to encash · ${metrics.commissionRatePercent}% rate`}
                 </p>
               </Link>
 
@@ -1693,9 +1800,129 @@ export function AdminDashboardClient({
         </section>
       )}
 
-      {/* TAB 4: Host Payouts */}
+      {/* TAB 4: Platform Commission & Host Payouts */}
       {activeTab === "payouts" && (
-        <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <div className="space-y-6">
+          <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#0B0B0D]">
+                  Platform Commission Encashment
+                </h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  Transfer your earned commission externally from your PayMongo / merchant funds, then log the transfer reference here to track your remaining encashable balance.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={metrics.availablePlatformCommission <= 0}
+                onClick={openEncashModal}
+                className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(254,24,26,0.28)] transition hover:bg-[#D91012] disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 disabled:shadow-none"
+              >
+                <Banknote className="h-4 w-4" />
+                <span>Encash Commission</span>
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  Available to Encash
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-emerald-700">
+                  {formatPeso(metrics.availablePlatformCommission)}
+                </p>
+                <p className="mt-0.5 text-xs text-emerald-800/80">
+                  Earned minus logged withdrawals
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Total Commission Earned
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#0B0B0D]">
+                  {formatPeso(metrics.totalPlatformCommission)}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {metrics.commissionRatePercent}% current rate
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 bg-[#F5F5F7] p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Total Encashed
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#0B0B0D]">
+                  {formatPeso(metrics.totalPlatformWithdrawn)}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {platformWithdrawals.length} withdrawal
+                  {platformWithdrawals.length === 1 ? "" : "s"}
+                </p>
+              </div>
+            </div>
+
+            {platformWithdrawals.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-zinc-200 bg-[#F5F5F7] py-10 text-center text-sm text-zinc-500">
+                No commission withdrawals recorded yet.
+              </p>
+            ) : (
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-zinc-200 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                    <tr>
+                      <th className="py-3 pr-4">Date</th>
+                      <th className="py-3 pr-4">Destination</th>
+                      <th className="py-3 pr-4">Amount</th>
+                      <th className="py-3 pr-4">Reference / Note</th>
+                      <th className="py-3">Logged By</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {platformWithdrawals.map((w) => (
+                      <tr key={w.id} className="align-top">
+                        <td className="py-3.5 pr-4 whitespace-nowrap text-xs text-zinc-600">
+                          {formatDateTime(w.createdAt)}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <p className="font-semibold text-[#0B0B0D]">
+                            {w.method} · {w.accountName}
+                          </p>
+                          <p className="font-mono text-xs text-zinc-500">
+                            {w.accountNumber}
+                          </p>
+                        </td>
+                        <td className="py-3.5 pr-4 font-mono font-bold tabular-nums text-emerald-700">
+                          {formatPeso(w.amount)}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <p className="font-mono text-xs font-bold text-[#0B0B0D]">
+                            {w.referenceCode}
+                          </p>
+                          {w.note && (
+                            <p className="mt-0.5 max-w-xs text-xs text-zinc-500">
+                              {w.note}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3.5">
+                          <p className="text-xs font-semibold text-[#0B0B0D]">
+                            {w.admin.name}
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            {w.admin.email}
+                          </p>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
           <h2 className="font-display text-xl font-bold text-[#0B0B0D]">
             Host Payout Requests
           </h2>
@@ -1842,7 +2069,8 @@ export function AdminDashboardClient({
               </table>
             </div>
           )}
-        </section>
+          </section>
+        </div>
       )}
 
       {/* TAB 5: Users */}
@@ -2177,6 +2405,196 @@ export function AdminDashboardClient({
                 className="min-h-[42px] cursor-pointer rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white hover:bg-[#D91012]"
               >
                 Apply Resolution
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Encash Platform Commission */}
+      {encashModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="encash-modal-title"
+        >
+          <form
+            onSubmit={handleEncashCommission}
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-100 px-6 py-4">
+              <div>
+                <h3
+                  id="encash-modal-title"
+                  className="font-display text-lg font-bold text-[#0B0B0D]"
+                >
+                  Encash Platform Commission
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-600">
+                  Log an external transfer of your earned commission.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEncashModalOpen(false)}
+                aria-label="Close encash dialog"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-200 text-zinc-500 hover:bg-zinc-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3.5 overflow-y-auto px-6 py-4">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    Available Balance
+                  </p>
+                  <p className="font-mono text-lg font-extrabold tabular-nums text-emerald-700">
+                    {formatPeso(metrics.availablePlatformCommission)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEncashAmount(String(metrics.availablePlatformCommission))
+                  }
+                  className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Use Full Balance
+                </button>
+              </div>
+
+              {encashError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{encashError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-zinc-700">
+                    Amount (₱)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={metrics.availablePlatformCommission}
+                    step={1}
+                    value={encashAmount}
+                    onChange={(e) => setEncashAmount(e.target.value)}
+                    placeholder="Whole peso amount"
+                    className="min-h-[40px] w-full rounded-xl border border-zinc-300 px-3 font-mono text-sm font-bold text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <span className="mb-1 block text-xs font-bold text-zinc-700">
+                    Transfer Method
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["BANK", "GCASH", "MAYA"] as const).map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setEncashMethod(method)}
+                        className={`min-h-[40px] cursor-pointer rounded-full border text-xs font-bold transition ${
+                          encashMethod === method
+                            ? "border-[#0B0B0D] bg-[#0B0B0D] text-white"
+                            : "border-zinc-200 bg-[#F5F5F7] text-zinc-700 hover:border-zinc-300"
+                        }`}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-zinc-700">
+                    Account Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={encashAccountName}
+                    onChange={(e) => setEncashAccountName(e.target.value)}
+                    placeholder="e.g. SanPark Corp."
+                    className="min-h-[40px] w-full rounded-xl border border-zinc-300 px-3 text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-zinc-700">
+                    Account / Mobile Number
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    maxLength={60}
+                    value={encashAccountNumber}
+                    onChange={(e) => setEncashAccountNumber(e.target.value)}
+                    placeholder="e.g. 0917-123-4567"
+                    className="min-h-[40px] w-full rounded-xl border border-zinc-300 px-3 font-mono text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-zinc-700">
+                  Transfer Reference Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={100}
+                  value={encashReference}
+                  onChange={(e) => setEncashReference(e.target.value)}
+                  placeholder="e.g. PAYMONGO-STL-20261222"
+                  className="min-h-[40px] w-full rounded-xl border border-zinc-300 px-3 font-mono text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-zinc-700">
+                  Note (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={encashNote}
+                  onChange={(e) => setEncashNote(e.target.value)}
+                  placeholder="Optional settlement note..."
+                  className="min-h-[40px] w-full rounded-xl border border-zinc-300 px-3 text-sm text-[#0B0B0D] focus:border-[#FE181A] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex shrink-0 justify-end gap-2 border-t border-zinc-100 bg-zinc-50/70 px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => setEncashModalOpen(false)}
+                className="min-h-[40px] cursor-pointer rounded-full border border-zinc-300 bg-white px-4 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === "encash-commission"}
+                className="min-h-[40px] cursor-pointer rounded-full bg-[#FE181A] px-5 text-sm font-bold text-white hover:bg-[#D91012] disabled:opacity-60"
+              >
+                {busyId === "encash-commission"
+                  ? "Recording..."
+                  : "Record Withdrawal"}
               </button>
             </div>
           </form>
